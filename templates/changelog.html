@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>更新日志 · 晓观潮</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+:root {
+  --ink: #1a1a1a;
+  --ink-light: #5a5550;
+  --ink-faint: #a0988c;
+  --paper: #faf6f0;
+  --paper-card: #fffef9;
+  --paper-dark: #efe9de;
+  --gold: #b8934e;
+  --gold-bright: #c4a35a;
+  --gold-ghost: rgba(184,147,78,0.12);
+  --cinnabar: #8b2500;
+  --deep-blue: #1e3a5f;
+  --font-display: 'Noto Serif SC', 'Georgia', 'Times New Roman', serif;
+  --font-body: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-changelog: 'Noto Serif SC', 'Georgia', 'Times New Roman', serif;
+}
+
+[data-theme="dark"] {
+  --ink: #d4cfc7;
+  --ink-light: #a09888;
+  --ink-faint: #706860;
+  --paper: #1c1a18;
+  --paper-card: #24211d;
+  --paper-dark: #2a2722;
+  --gold: #c4a35a;
+  --gold-bright: #d4b96a;
+  --gold-ghost: rgba(196,163,90,0.15);
+  --cinnabar: #d4583a;
+  --deep-blue: #5a8fbf;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.8;
+  min-height: 100vh;
+  transition: background 0.4s, color 0.4s;
+}
+
+/* ── 头 ── */
+.header {
+  background: #152535;
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+}
+[data-theme="dark"] .header { background: #141210; }
+.header-inner {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header h1 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 4px;
+}
+.header h1 .gold { color: var(--gold-bright); }
+.back-link {
+  color: rgba(255,255,255,0.6);
+  text-decoration: none;
+  font-size: 13px;
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+  transition: color 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.back-link:hover { color: #fff; }
+
+.btn-theme {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 15px;
+  display: flex; align-items:center; justify-content:center;
+  transition: all 0.25s;
+  font-family: var(--font-body);
+}
+.btn-theme:hover { background: rgba(255,255,255,0.15); }
+
+/* ── 内容区 ── */
+.container {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+}
+
+/* Markdown 渲染样式 */
+.changelog {
+  font-family: var(--font-changelog);
+  font-size: 16px;
+  line-height: 2;
+  color: var(--ink);
+}
+
+.changelog h1 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  text-align: center;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.changelog h1 + blockquote {
+  text-align: center;
+  font-style: italic;
+  color: var(--ink-faint);
+  font-size: 13px;
+  letter-spacing: 3px;
+  margin-bottom: 36px;
+  border: none;
+  padding: 0;
+}
+
+.changelog hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--gold), transparent);
+  margin: 36px 0;
+}
+
+.changelog h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--deep-blue);
+  margin: 40px 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--gold-ghost);
+  letter-spacing: 2px;
+  position: relative;
+  scroll-margin-top: 70px;
+}
+.changelog h2 .version-date {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-faint);
+  letter-spacing: 1px;
+  margin-top: 2px;
+  font-family: var(--font-body);
+}
+
+.changelog h2::before {
+  content: "◆ ";
+  color: var(--gold);
+  font-size: 14px;
+}
+[data-theme="dark"] .changelog h2 { color: var(--gold-bright); }
+
+.changelog h3 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  margin: 28px 0 12px;
+  color: var(--ink);
+  letter-spacing: 1px;
+}
+
+.changelog ul {
+  padding-left: 24px;
+  margin: 12px 0;
+}
+.changelog li {
+  margin-bottom: 4px;
+  list-style: none;
+  position: relative;
+  padding-left: 8px;
+}
+.changelog li::before {
+  content: "·";
+  color: var(--gold);
+  font-weight: bold;
+  position: absolute;
+  left: -12px;
+}
+
+.changelog p {
+  margin: 12px 0;
+}
+
+.changelog em {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.changelog strong {
+  color: var(--deep-blue);
+  font-weight: 600;
+}
+.changelog .highlight {
+  color: var(--cinnabar);
+  font-weight: 700;
+}
+
+.changelog code {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 14px;
+  background: var(--gold-ghost);
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--gold);
+}
+
+.changelog blockquote {
+  border-left: 3px solid var(--gold);
+  padding: 8px 16px;
+  margin: 16px 0;
+  background: var(--gold-ghost);
+  border-radius: 0 4px 4px 0;
+  font-style: italic;
+  color: var(--ink-light);
+}
+
+.changelog a {
+  color: var(--deep-blue);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--gold);
+}
+.changelog a:hover { color: var(--gold); }
+[data-theme="dark"] .changelog a { color: var(--gold-bright); }
+
+/* ── 导航侧栏 ── */
+.version-nav {
+  position: sticky;
+  top: 80px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  min-width: 150px;
+  padding-right: 20px;
+  border-right: 1px solid var(--gold-ghost);
+  align-self: flex-start;
+  font-family: var(--font-display);
+}
+.version-nav::-webkit-scrollbar { width: 3px; }
+.version-nav::-webkit-scrollbar-thumb { background: var(--gold-ghost); border-radius: 2px; }
+.version-nav-item {
+  display: block;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--ink-faint);
+  text-decoration: none;
+  border-radius: 2px;
+  transition: all 0.2s;
+  border-left: 2px solid transparent;
+  margin-bottom: 2px;
+  line-height: 1.4;
+}
+.version-nav-item:hover {
+  color: var(--ink);
+  background: var(--gold-ghost);
+}
+.version-nav-item.active {
+  color: var(--gold);
+  border-left-color: var(--gold);
+  background: var(--gold-ghost);
+}
+[data-theme="dark"] .version-nav-item.active {
+  color: var(--gold-bright);
+}
+.version-nav-item .nav-name {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* ── 内容布局 ── */
+.container-changelog {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+  display: flex;
+  gap: 32px;
+}
+.container-changelog .changelog-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── 悬浮按钮组 ── */
+.float-group {
+  position: fixed; bottom: 24px; right: 24px; z-index: 199;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.float-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 20px;
+  background: var(--deep-blue); color: #fff;
+  border: none; cursor: pointer; font-size: 13px;
+  font-family: var(--font-display); letter-spacing: 1px;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  transition: all 0.2s;
+}
+.float-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+[data-theme="dark"] .float-btn { background: var(--gold); color: #1c1a18; }
+.float-btn:active { transform: translateY(0); }
+
+/* ── 建言弹窗 ── */
+.fb-modal {
+  display: none; position: fixed; bottom: 74px; right: 24px; z-index: 199;
+  width: 320px; background: var(--paper-card); border-radius: 4px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  font-family: var(--font-display);
+}
+.fb-modal.show { display: block; }
+.fb-modal-inner { padding: 20px; }
+.fb-modal h3 { font-size: 16px; margin-bottom: 12px; letter-spacing: 2px; color: var(--ink); }
+.fb-modal textarea, .fb-modal input {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--paper-dark);
+  background: var(--paper); color: var(--ink);
+  font-size: 13px; font-family: var(--font-body); outline: none;
+  margin-bottom: 8px; border-radius: 2px;
+}
+.fb-modal textarea { height: 80px; resize: vertical; }
+.fb-modal textarea:focus, .fb-modal input:focus { border-color: var(--gold); }
+.fb-modal .fb-actions { display: flex; gap: 8px; margin-top: 8px; }
+.fb-modal .fb-actions button {
+  flex: 1; padding: 7px; border: none; cursor: pointer;
+  font-family: var(--font-display); letter-spacing: 1px; font-size: 13px;
+  background: var(--deep-blue); color: #fff; border-radius: 2px;
+}
+.fb-modal .fb-actions button:hover { opacity: 0.9; }
+.fb-modal .fb-actions button.cancel { background: var(--paper-dark); color: var(--ink-light); }
+.fb-status { font-size: 12px; margin-top: 6px; text-align: center; color: var(--ink-faint); }
+.fb-status.ok { color: var(--deep-blue); }
+.fb-status.err { color: var(--cinnabar); }
+
+/* ── 页脚 ── */
+.footer {
+  text-align: center;
+  padding: 20px 24px;
+  font-size: 12px;
+  color: var(--ink-faint);
+  font-family: var(--font-display);
+  letter-spacing: 2px;
+}
+
+/* ── 加载 ── */
+.loading {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--ink-faint);
+  font-family: var(--font-display);
+}
+.loading .spinner {
+  display: inline-block;
+  width: 28px; height: 28px;
+  border: 2px solid var(--paper-dark);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── 响应式 ── */
+@media (max-width: 900px) {
+  .version-nav { display: none; }
+  .container-changelog { max-width: 740px; padding: 24px 16px 60px; }
+}
+@media (max-width: 640px) {
+  .container-changelog { padding: 24px 16px 60px; }
+  .changelog h1 { font-size: 24px; }
+  .changelog { font-size: 15px; }
+  .header-inner { padding: 10px 16px; }
+}
+
+@media print {
+  .header { position: static; }
+  .back-link { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="header-left">
+      <h1>晓<span class="gold">观</span>潮</h1>
+      
+    </div>
+    <div class="header-right">
+      <button class="btn-theme" id="btnTheme" onclick="toggleTheme()" title="朝夕切换">🌙</button>
+    </div>
+  </div>
+</header>
+
+<div class="container-changelog">
+  <nav class="version-nav" id="versionNav"></nav>
+  <div class="changelog-wrap">
+    <div class="changelog" id="changelogContent">
+      <div class="loading"><div class="spinner"></div>展卷中…</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">钟声渡晓南 · 七日一巡来</div>
+
+<!-- 悬浮按钮组 -->
+<div class="float-group">
+  <a href="/" class="float-btn" title="返回首页">🌊 归潮</a>
+  <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
+</div>
+
+<!-- 建言弹窗 -->
+<div class="fb-modal" id="fbModal">
+  <div class="fb-modal-inner">
+    <h3>📬 说两句</h3>
+    <textarea id="fbContent" placeholder="发现了什么问题？有什么建议？"></textarea>
+    <input id="fbContact" placeholder="联系方式（选填）">
+    <div class="fb-actions">
+      <button onclick="submitFb()">发送</button>
+      <button class="cancel" onclick="toggleFb()">取消</button>
+    </div>
+    <div class="fb-status" id="fbStatus"></div>
+  </div>
+</div>
+
+<script>
+// ── visibility 切换时刷新主题（如从主页切回来）──
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) {
+    var saved = localStorage.getItem('zuel-theme');
+    if (saved) {
+      document.documentElement.setAttribute('data-theme', saved);
+      var btn = document.getElementById('btnTheme');
+      if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+    }
+  }
+});
+</script>
+
+<script>
+// ── 主题同步（与主页共用 localStorage key: zuel-theme）──
+(function(){
+  var h = new Date().getHours();
+  var saved = localStorage.getItem('zuel-theme');
+  var theme = saved || (h >= 17 || h < 6 ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', theme);
+  var btn = document.getElementById('btnTheme');
+  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+})();
+function toggleTheme(){
+  var html = document.documentElement;
+  var cur = html.getAttribute('data-theme');
+  var next = cur === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('zuel-theme', next);
+  var btn = document.getElementById('btnTheme');
+  if (btn) btn.textContent = next === 'dark' ? '☀️' : '🌙';
+}
+
+fetch('/api/changelog')
+  .then(function(r) { return r.text(); })
+  .then(function(md) {
+    var html = marked.parse(md);
+    document.getElementById('changelogContent').innerHTML = html;
+
+    // ── 构建版本导航 ──
+    var nav = document.getElementById('versionNav');
+    var h2s = document.querySelectorAll('#changelogContent h2');
+    var items = [];
+    h2s.forEach(function(h2) {
+      // 从 HTML 中提取版本号：取 <span 之前的部分，去掉 HTML 标签
+      var navText = (h2.innerHTML || '').split('<span')[0].replace(/<[^>]*>/g, '').trim();
+      if (!navText) return;
+      // 分离版本名（如 v1.0.0【启航】→ v1.0.0 + 【启航】）
+      var versionMatch = navText.match(/^(v[\d.]+)(.*)$/);
+      var label = versionMatch ? versionMatch[1] : navText;
+      var name = versionMatch ? versionMatch[2].trim() : '';
+      // 用版本号做 anchor id
+      var anchorId = 'ver-' + label.replace(/[.\s]/g, '-');
+      h2.id = anchorId;
+      var el = document.createElement('a');
+      el.className = 'version-nav-item';
+      el.href = '#' + anchorId;
+      el.addEventListener('click', function(e) {
+        e.preventDefault();
+        var target = document.getElementById(anchorId);
+        if (target) {
+          window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 65, behavior: 'smooth' });
+        }
+      });
+      el.innerHTML = label + (name ? '<span class="nav-name">' + name + '</span>' : '');
+      nav.appendChild(el);
+      items.push(el);
+    });
+
+    // ── 滚动高亮 ──
+    function updateActive() {
+      var scrollY = window.scrollY + 100;
+      var activeIdx = -1;
+      h2s.forEach(function(h, i) {
+        if (h.offsetTop <= scrollY) activeIdx = i;
+      });
+      items.forEach(function(el, i) {
+        el.classList.toggle('active', i === activeIdx);
+      });
+    }
+    window.addEventListener('scroll', updateActive);
+    updateActive();
+  })
+  .catch(function() {
+    document.getElementById('changelogContent').innerHTML =
+      '<div style="text-align:center;padding:40px;color:var(--ink-faint)">卷帙浩繁，暂不可展</div>';
+  });
+
+// ── 反馈 ──
+function toggleFb(){
+  var m = document.getElementById('fbModal');
+  m.classList.toggle('show');
+  if(m.classList.contains('show')) document.getElementById('fbContent').focus();
+}
+function submitFb(){
+  var c = document.getElementById('fbContent').value.trim();
+  var ct = document.getElementById('fbContact').value.trim();
+  var st = document.getElementById('fbStatus');
+  if(!c){ st.textContent='写点什么吧'; st.className='fb-status err'; return; }
+  st.textContent='发送中...'; st.className='fb-status';
+  fetch('/api/feedback', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({content:c, contact:ct, page:window.location.pathname})
+  }).then(function(r){return r.json()}).then(function(d){
+    if(d.status==='ok'){
+      st.textContent='✉️ 已收到，感谢反馈！'; st.className='fb-status ok';
+      document.getElementById('fbContent').value='';
+      document.getElementById('fbContact').value='';
+      setTimeout(function(){document.getElementById('fbModal').classList.remove('show')},2000);
+    } else { st.textContent='发送失败'; st.className='fb-status err'; }
+  }).catch(function(){ st.textContent='网络异常'; st.className='fb-status err'; });
+}
+</script>
+</body>
+</html>

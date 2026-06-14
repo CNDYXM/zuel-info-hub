@@ -382,6 +382,55 @@ body {
 .empty-state { text-align: center; padding: 80px 20px; color: var(--ink-faint); font-family: var(--font-display); }
 .empty-state .icon { font-size: 40px; margin-bottom: 10px; }
 
+/* ── 悬浮按钮组 ── */
+.float-group {
+  position: fixed; bottom: 24px; right: 24px; z-index: 199;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.float-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 20px;
+  background: var(--deep-blue); color: #fff;
+  border: none; cursor: pointer; font-size: 13px;
+  font-family: var(--font-display); letter-spacing: 1px;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  transition: all 0.2s;
+}
+.float-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+[data-theme="dark"] .float-btn { background: var(--gold); color: #1c1a18; }
+.float-btn:active { transform: translateY(0); }
+
+/* ── 建言弹窗 ── */
+.fb-modal {
+  display: none; position: fixed; bottom: 74px; right: 24px; z-index: 199;
+  width: 320px; background: var(--paper-card); border-radius: 4px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  font-family: var(--font-display);
+}
+.fb-modal.show { display: block; }
+.fb-modal-inner { padding: 20px; }
+.fb-modal h3 { font-size: 16px; margin-bottom: 12px; letter-spacing: 2px; color: var(--ink); }
+.fb-modal textarea, .fb-modal input {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--paper-dark);
+  background: var(--paper); color: var(--ink);
+  font-size: 13px; font-family: var(--font-body); outline: none;
+  margin-bottom: 8px; border-radius: 2px;
+}
+.fb-modal textarea { height: 80px; resize: vertical; }
+.fb-modal textarea:focus, .fb-modal input:focus { border-color: var(--gold); }
+.fb-modal .fb-actions { display: flex; gap: 8px; margin-top: 8px; }
+.fb-modal .fb-actions button {
+  flex: 1; padding: 7px; border: none; cursor: pointer;
+  font-family: var(--font-display); letter-spacing: 1px; font-size: 13px;
+  background: var(--deep-blue); color: #fff; border-radius: 2px;
+}
+.fb-modal .fb-actions button:hover { opacity: 0.9; }
+.fb-modal .fb-actions button.cancel { background: var(--paper-dark); color: var(--ink-light); }
+.fb-status { font-size: 12px; margin-top: 6px; text-align: center; color: var(--ink-faint); }
+.fb-status.ok { color: var(--deep-blue); }
+.fb-status.err { color: var(--cinnabar); }
+
 /* ── 自定义悬浮框 ── */
 .zuel-tooltip {
   position: fixed; z-index: 9999;
@@ -419,7 +468,7 @@ body {
       <div class="tagline">钟声渡晓南 · 七日一巡来</div>
     </div>
     <div class="header-right">
-      <span class="last-update" id="lastUpdate">加载中…</span>
+      <span class="last-update" id="lastUpdate">加载中...</span>
       <button class="btn-icon" id="btnTheme" onclick="toggleTheme()" title="朝夕切换">🌙</button>
       <button class="btn-refresh" id="btnRefresh" onclick="refreshData()">
         <span class="icon">↻</span> 巡览
@@ -430,7 +479,7 @@ body {
 
 <!-- 刷新横幅 -->
 <div class="refresh-banner" id="refreshBanner">
-  <span class="spinner-sm"></span><span id="refreshMsg">巡览中，诸站遍访需时，静候片刻…</span>
+  <span class="spinner-sm"></span><span id="refreshMsg">巡览中，诸站遍访需时，静候片刻...</span>
 </div>
 
 <!-- 工具栏 -->
@@ -444,7 +493,7 @@ body {
   </div>
   <div class="search-bar">
     <span>🔍</span>
-    <input type="text" id="searchInput" placeholder="搜文索字…" oninput="debounceSearch()">
+    <input type="text" id="searchInput" placeholder="搜文索字..." oninput="debounceSearch()">
   </div>
   <div class="active-filters" id="activeFilters" style="display:none">
     <span>当前：</span>
@@ -488,6 +537,29 @@ body {
 
 <div class="toast" id="toast"></div>
 
+<!-- 悬浮按钮组 -->
+<div class="float-group">
+  <a href="/changelog" class="float-btn" title="更新日志">📜 新章</a>
+  <a href="/admin" class="float-btn" title="后台管理">⚙️ 入阁</a>
+  <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
+</div>
+
+<!-- 建言弹窗 -->
+<div class="fb-modal" id="fbModal">
+  <div class="fb-modal-inner">
+    <h3>📬 说两句</h3>
+    <textarea id="fbContent" placeholder="发现了什么问题？有什么建议？"></textarea>
+    <input id="fbContact" placeholder="联系方式（选填）">
+    <div class="fb-actions">
+      <button onclick="submitFb()">发送</button>
+      <button class="cancel" onclick="toggleFb()">取消</button>
+    </div>
+    <div class="fb-status" id="fbStatus"></div>
+  </div>
+</div>
+
+<div class="zuel-tooltip" id="zuelTooltip"></div>
+
 <script>
 // ── 全局状态 ──
 let allArticles = [];
@@ -515,11 +587,11 @@ function toggleTheme(){
 
 // ── 图标 ──
 function getCategoryIcon(cat){
-  const m = {"综合新闻":"🏛️","通知公告":"📋","教科动态":"📖","讲座预告":"🎤","师生远方":"👤","党建工作":"🚩","规章制度":"📜","就业招聘":"💼","志愿服务":"❤️"};
+  const m = {"综合新闻":"🏛️","通知公告":"📋","教科动态":"📖","讲座预告":"🎤","师生远方":"👤","党建工作":"🚩","规章制度":"📜","就业招聘":"💼","其他资讯":"📄"};
   return m[cat]||"📄";
 }
 function getTagClass(cat){
-  const m = {"综合新闻":"tag-news","通知公告":"tag-notice","教科动态":"tag-notice","讲座预告":"tag-lecture","师生远方":"tag-news","党建工作":"tag-lecture","规章制度":"tag-other","就业招聘":"tag-job","志愿服务":"tag-news"};
+  const m = {"综合新闻":"tag-news","通知公告":"tag-notice","教科动态":"tag-notice","讲座预告":"tag-lecture","师生远方":"tag-news","党建工作":"tag-lecture","规章制度":"tag-other","就业招聘":"tag-job","其他资讯":"tag-other"};
   return m[cat]||"tag-other";
 }
 function formatDate(ds){
@@ -531,20 +603,23 @@ function formatDate(ds){
     const y = new Date(n); y.setDate(y.getDate()-1);
     const ystr = `${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`;
     if(d===today) return "今日"; if(d===ystr) return "昨日";
-    return d;
+    var p = d.split("-");
+    return p[0]+"年"+parseInt(p[1])+"月"+parseInt(p[2])+"日";
   }
   return ds;
 }
 
-function showToast(msg, type){
-  const t = document.getElementById('toast');
+var _toastTimer = null;
+function showToast(msg, type, duration){
+  var t = document.getElementById('toast');
   t.textContent = msg; t.className = 'toast show' + (type ? ' ' + type : '');
-  setTimeout(function(){t.classList.remove('show')}, 3000);
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){t.classList.remove('show')}, duration || 3000);
 }
 
 // ── 加载文章 ──
 async function loadArticles(){
-  document.getElementById('articleList').innerHTML = '<div class="loading"><div class="spinner"></div>展卷中…</div>';
+  document.getElementById('articleList').innerHTML = '<div class="loading"><div class="spinner"></div>展卷中...</div>';
   try {
     const p = new URLSearchParams();
     if(currentCategory) p.set('category', currentCategory);
@@ -555,7 +630,7 @@ async function loadArticles(){
     const d = await r.json();
     allArticles = d.articles;
     renderArticles(d);
-    document.getElementById('lastUpdate').textContent = '巡于 '+(d.last_update||'未知');
+    document.getElementById('lastUpdate').textContent = '巡于 '+(d.last_update||'未知').replace(/-/g,'.');
   } catch(e){
     document.getElementById('articleList').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div>残卷难展</div>';
   }
@@ -591,7 +666,11 @@ async function loadCategories(){
     const cc = document.getElementById('categoryList');
     const cd = document.getElementById('categoryDist');
     var counts = s.categories || {};
-    var cats = Object.keys(counts).filter(function(c){return counts[c]>0;}).sort(function(a,b){return counts[b]-counts[a];});
+    var cats = Object.keys(counts).filter(function(c){return counts[c]>0;}).sort(function(a,b){
+      if (a === '其他资讯') return 1;
+      if (b === '其他资讯') return -1;
+      return counts[b]-counts[a];
+    });
     var ch='<button class="cat-pill'+(currentCategory?'':' active')+'" data-category="" onclick="filterByCategory(this,\'\')">全部<span class="count">'+s.total+'</span></button>';
     var dh='';
     cats.forEach(function(cat){
@@ -603,10 +682,10 @@ async function loadCategories(){
     cc.innerHTML = ch;
     cd.innerHTML = dh;
     var ca = document.getElementById('countAll'); if(ca) ca.textContent = s.total;
-    // 日期 + 农历（API重试5次，查表兜底）+ 巡潮
     var now = new Date();
     var m = now.getMonth()+1, d = now.getDate();
-    document.getElementById('statDate').textContent = now.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(d<10?'0':'')+d;
+    var dateStr = now.getFullYear()+'.'+(m<10?'0':'')+m+'.'+(d<10?'0':'')+d;
+    document.getElementById('statDate').textContent = dateStr;
     function tryLunarAPI(n){
       if(n<=0){
         document.getElementById('statLunar').textContent = getLunar(now.getFullYear(),m,d) + (getJieqi(m,d)?' · '+getJieqi(m,d):'');
@@ -616,7 +695,9 @@ async function loadCategories(){
       fetch(apiUrl)
         .then(function(r){return r.json()}).then(function(ld){
           if(ld.code==200){
-            document.getElementById('statLunar').textContent = ld.nyue+ld.nri+((function(jq,jn){if(!jq||!jn||jn=='无')return'';if(jn==jq||jn==jq+'第一天'||jn==jq+'第1天'||jn=='节气')return' · '+(jq=='冬至'?'❄️':'')+jq;return''})(ld.jieqi,ld.JIEQICN))+(function(e,j){return j?' · '+(e||'')+j:''})(getJieriEmoji(ld.jieri),ld.jieri!='无'?ld.jieri:'');
+            var fest = formatFestivals(ld.jieqi, ld.JIEQICN, ld.jieri);
+            document.getElementById('statDate').textContent = dateStr + fest.solarExtra;
+            document.getElementById('statLunar').textContent = ld.nyue+ld.nri+fest.lunarExtra;
           } else { tryLunarAPI(n-1); }
         }).catch(function(){ tryLunarAPI(n-1); });
     }
@@ -700,47 +781,80 @@ var searchTimer;
 function debounceSearch(){ clearTimeout(searchTimer); searchTimer = setTimeout(loadArticles, 300); }
 
 // ── 刷新 ──
+var _refreshStartTime = 0;
+function fmtElapsed(sec) {
+  if (sec < 60) return sec + '秒';
+  var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  return m + '分' + s + '秒';
+}
 async function refreshData(){
-  if(isRefreshing){ showToast('巡览中，请稍候…','warning'); return; }
+  if(isRefreshing){ showToast('巡览中，请稍候...','warning'); return; }
   var btn = document.getElementById('btnRefresh');
   var banner = document.getElementById('refreshBanner');
   btn.disabled = true; btn.classList.add('spinning'); banner.classList.add('show');
   try {
     var r = await fetch('/api/refresh',{method:'POST'});
     var d = await r.json();
-    if(d.status==='busy'){ showToast('巡览中，请稍候…','warning'); btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show'); return; }
+    if(d.status==='busy'){ showToast('巡览中，请稍候...','warning'); btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show'); return; }
     isRefreshing = true;
-    showToast('诸站巡览中，约需片刻…','warning');
+    _refreshStartTime = Date.now();
+    showToast('诸站巡览中，约需片刻...','warning');
     refreshPollTimer = setInterval(async function(){
       var r = await fetch('/api/refresh-status'); var d = await r.json();
       if(!d.is_refreshing){ clearInterval(refreshPollTimer); isRefreshing=false; btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show');
         var s = d.summary||{};
+        var elapsed = _refreshStartTime ? fmtElapsed((Date.now()-_refreshStartTime)/1000) : '';
         var msg = '巡毕';
         if(s.added!=null) msg += ' · 迎新'+s.added;
         if(s.deleted!=null&&s.deleted>0) msg += ' · 除旧'+s.deleted;
         msg += ' · 今存'+s.total;
-        showToast(msg); loadArticles(); loadCategories(); }
+        if (elapsed) msg += ' · 耗' + elapsed;
+        showToast(msg, '', 8000); loadArticles(); loadCategories(); }
     },2000);
   }catch(e){
     showToast('巡览有阻','error'); isRefreshing=false; btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show');
   }
 }
 
-// ── 节日emoji ──
-function getJieriEmoji(jr){
-  if(!jr) return '';
-  if(/春节|除夕|小年|大年|元宵|腊八|小年/.test(jr)) return '🏮';
-  if(/端午/.test(jr)) return '🐉';
-  if(/清明/.test(jr)) return '🍃';
-  if(/七夕/.test(jr)) return '❤️';
-  if(/中元/.test(jr)) return '🕯️';
-  if(/中秋/.test(jr)) return '🥮';
-  if(/重阳/.test(jr)) return '🌄';
-  if(/冬至/.test(jr)) return '❄️';
-  return '';
+// ── 节日系统 ──
+var LUNAR_FESTIVALS = {
+  '春节': '🏮', '元宵节': '🏮', '龙抬头': '🐉', '上巳节': '🌸',
+  '端午节': '🐉', '七夕节': '❤️', '中元节': '🕯️', '中秋节': '🥮',
+  '重阳节': '🌄', '腊八节': '🏮', '小年': '🏮', '除夕': '🏮', '清明': '🍃',
+};
+var SOLAR_FESTIVALS = {
+  '元旦': '🎉', '妇女节': '👩', '植树节': '🌳',
+  '劳动节': '💪', '青年节': '🌟', '护士节': '💉', '儿童节': '🧒',
+  '建军节': '🎖️', '教师节': '🍎', '国庆节': '🚩',
+  '记者节': '📰', '二七纪念日': '📜', '五卅纪念日': '📜',
+  '七七抗战纪念日': '📜', '九三抗战胜利纪念日': '🎗️', '九一八纪念日': '📜',
+  '抗日战争胜利纪念日': '🎗️', '烈士纪念日': '💐', '国家公祭日': '🕯️',
+  '台湾光复纪念日': '🚩',
+};
+
+function formatFestivals(jq, jn, jieri) {
+  var solarExtra = '', lunarExtra = '';
+  if (!jq) jq = ''; if (!jn) jn = ''; if (!jieri || jieri == '无') jieri = '';
+  var isTermDay = jq && jn && (jn == jq || jn == jq+'第一天' || jn == jq+'第1天' || jn == '节气');
+  if (jieri) {
+    if (SOLAR_FESTIVALS[jieri]) {
+      solarExtra += ' · ' + SOLAR_FESTIVALS[jieri] + jieri;
+    } else {
+      var lKey = jieri;
+      if (!LUNAR_FESTIVALS[lKey] && lKey.endsWith('节')) lKey = lKey.slice(0, -1);
+      if (LUNAR_FESTIVALS[lKey]) {
+        lunarExtra += ' · ' + LUNAR_FESTIVALS[lKey] + lKey;
+      }
+    }
+  }
+  if (isTermDay && !SOLAR_FESTIVALS[jieri]) {
+    var prefix = jq == '冬至' ? '❄️' : '';
+    lunarExtra += ' · ' + prefix + jq;
+  }
+  return { solarExtra: solarExtra, lunarExtra: lunarExtra };
 }
 
-// ── 农历（1900-2100 查找表，准确） ──
+// ── 农历（1900-2100 查找表） ──
 var lunarInfo = [0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a4d0,0x0d150,0x0f252,0x0d520];
 var lunarMonths = ['正','二','三','四','五','六','七','八','九','十','冬','腊'];
 var lunarDays = ['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
@@ -764,7 +878,7 @@ function getLunar(y,m,d){
 var jieqiNames = ['小寒','大寒','立春','雨水','惊蛰','春分','清明','谷雨','立夏','小满','芒种','夏至','小暑','大暑','立秋','处暑','白露','秋分','寒露','霜降','立冬','小雪','大雪','冬至'];
 var jieqiDates = [
   '0105','0120','0204','0219','0306','0321','0405','0420','0505','0521','0606','0622','0707','0723','0807','0823','0908','0923','1008','1023','1107','1122','1207','1222'
-]; // 近似日期（±1天），够用
+];
 function getJieqi(m,d){
   var md = (m<10?'0':'')+m+(d<10?'0':'')+d;
   var best=-1, bestDiff=99;
@@ -802,21 +916,49 @@ function getTide(n){
   });
 })();
 
+// ── 反馈 ──
+function toggleFb(){
+  var m = document.getElementById('fbModal');
+  m.classList.toggle('show');
+  if(m.classList.contains('show')) document.getElementById('fbContent').focus();
+}
+function submitFb(){
+  var c = document.getElementById('fbContent').value.trim();
+  var ct = document.getElementById('fbContact').value.trim();
+  var st = document.getElementById('fbStatus');
+  if(!c){ st.textContent='写点什么吧'; st.className='fb-status err'; return; }
+  st.textContent='发送中...'; st.className='fb-status';
+  fetch('/api/feedback', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({content:c, contact:ct, page:window.location.pathname})
+  }).then(function(r){return r.json()}).then(function(d){
+    if(d.status==='ok'){
+      st.textContent='✉️ 已收到，感谢反馈！'; st.className='fb-status ok';
+      document.getElementById('fbContent').value='';
+      document.getElementById('fbContact').value='';
+      setTimeout(function(){document.getElementById('fbModal').classList.remove('show')},2000);
+    } else { st.textContent='发送失败'; st.className='fb-status err'; }
+  }).catch(function(){ st.textContent='网络异常'; st.className='fb-status err'; });
+}
+
 // ── 启 ──
-// 启动时立即调农历API（5次重试）
 (function initLunar(){
   var n=new Date(),m=n.getMonth()+1,d=n.getDate();
-  document.getElementById('statDate').textContent = n.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(d<10?'0':'')+d;
+  var ds=n.getFullYear()+'.'+(m<10?'0':'')+m+'.'+(d<10?'0':'')+d;
+  document.getElementById('statDate').textContent = ds;
   function tryLunarInit(n){
-    if(n<=0){ document.getElementById('statLunar').textContent = getLunar(n.getFullYear(),m,d); return; }
+    if(n<=0){ document.getElementById('statLunar').textContent = getLunar(n.getFullYear(),m,d)+(getJieqi(m,d)?' · '+getJieqi(m,d):''); return; }
     fetch('https://cn.apihz.cn/api/time/getday.php?id=10017827&key=658c5104889d7b1fd033972b12ec1285')
       .then(function(r){return r.json()}).then(function(ld){
-        if(ld.code==200) document.getElementById('statLunar').textContent = ld.nyue+ld.nri+((function(jq,jn){if(!jq||!jn||jn=='无')return'';if(jn==jq||jn==jq+'第一天'||jn==jq+'第1天'||jn=='节气')return' · '+(jq=='冬至'?'❄️':'')+jq;return''})(ld.jieqi,ld.JIEQICN))+(function(e,j){return j?' · '+(e||'')+j:''})(getJieriEmoji(ld.jieri),ld.jieri!='无'?ld.jieri:'');
-        else tryLunarInit(n-1);
+        if(ld.code==200){
+          var fest = formatFestivals(ld.jieqi, ld.JIEQICN, ld.jieri);
+          document.getElementById('statDate').textContent = ds + fest.solarExtra;
+          document.getElementById('statLunar').textContent = ld.nyue+ld.nri+fest.lunarExtra;
+        } else tryLunarInit(n-1);
       }).catch(function(){ tryLunarInit(n-1); });
   }
   tryLunarInit(5);
-  // 加载缓存和农历
   loadArticles();
   loadCategories();
 })();

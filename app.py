@@ -3,21 +3,25 @@
 import json
 import os
 import threading
+import time
 from datetime import datetime
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, session, redirect
 
 from config import PORT, SOURCES, CATEGORY_NAMES
 from spiders.zuel_spider import run_spider
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "xiaoguanchao-admin-2026")
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "articles.json")
+FB_PATH = os.path.join(os.path.dirname(__file__), "data", "feedback.json")
+ADMIN_PASS = os.environ.get("ADMIN_PASS", "admin123")
 
 # ── 全局状态 ──
 _is_refreshing = False
 _refresh_lock = threading.Lock()
 _last_summary = {}
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 APP_AUTHOR = "识舟 × 江渡秋"
 APP_NAME = "晓观潮"
 APP_TAGLINE = "钟声渡晓南 · 七日一巡来"
@@ -166,6 +170,110 @@ def api_stats():
     })
 
 
+@app.route("/changelog")
+def changelog():
+    """更新日志页面"""
+    return render_template("changelog.html")
+
+
+@app.route("/api/changelog")
+def api_changelog():
+    """返回 CHANGELOG.md 原始内容"""
+    md_path = os.path.join(os.path.dirname(__file__), "CHANGELOG.md")
+    if os.path.exists(md_path):
+        with open(md_path, "r", encoding="utf-8") as f:
+            return f.read()
+    return "# 晓观潮\n\n更新日志待书。", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+# ── 反馈功能 ──
+
+def load_feedback():
+    if not os.path.exists(FB_PATH):
+        return []
+    with open(FB_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def save_feedback(data):
+    os.makedirs(os.path.dirname(FB_PATH), exist_ok=True)
+    with open(FB_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+@app.route("/api/feedback", methods=["POST"])
+def api_feedback():
+    data = request.json or {}
+    fb = load_feedback()
+    fb.append({
+        "id": str(int(time.time())),
+        "content": data.get("content", "").strip(),
+        "contact": data.get("contact", "").strip(),
+        "page": data.get("page", ""),
+        "time": datetime.now().strftime("%Y.%m.%d %H:%M"),
+        "read": False,
+    })
+    save_feedback(fb)
+    return jsonify({"status": "ok"})
+
+
+# ── 管理后台 ──
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin_login():
+    if request.method == "POST":
+        if request.form.get("pass") == ADMIN_PASS:
+            session["admin"] = True
+            return redirect("/admin/dashboard")
+        return render_template("admin.html", page="login", error=True)
+    if session.get("admin"):
+        return redirect("/admin/dashboard")
+    return render_template("admin.html", page="login")
+
+@app.route("/admin/dashboard")
+def admin_dashboard():
+    if not session.get("admin"):
+        return redirect("/admin")
+    articles = load_articles()
+    feedback = load_feedback()
+    unread = sum(1 for f in feedback if not f.get("read"))
+    stats = {"total": len(articles), "sources": len(set(a.get("source") for a in articles)),
+             "feedback": len(feedback), "unread": unread}
+    return render_template("admin.html", page="dashboard", stats=stats,
+                           recent_fb=feedback[-6:][::-1] if feedback else [])
+
+@app.route("/admin/feedback")
+def admin_feedback_list():
+    if not session.get("admin"):
+        return redirect("/admin")
+    feedback = load_feedback()
+    return render_template("admin.html", page="feedback", feedback=feedback[::-1])
+
+@app.route("/admin/feedback/<fid>", methods=["DELETE"])
+def admin_delete_feedback(fid):
+    if not session.get("admin"):
+        return jsonify({"status": "error"}), 403
+    fb = load_feedback()
+    fb = [f for f in fb if f.get("id") != fid]
+    save_feedback(fb)
+    return jsonify({"status": "ok"})
+
+@app.route("/admin/feedback/<fid>/read", methods=["POST"])
+def admin_mark_read(fid):
+    if not session.get("admin"):
+        return jsonify({"status": "error"}), 403
+    fb = load_feedback()
+    for f in fb:
+        if f.get("id") == fid:
+            f["read"] = True
+            break
+    save_feedback(fb)
+    return jsonify({"status": "ok"})
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("admin", None)
+    return redirect("/admin")
+
+
 # ── 启动 ──
 
 if __name__ == "__main__":
@@ -180,7 +288,11 @@ if __name__ == "__main__":
     articles = load_articles()
     if not articles:
         print("\n🔄 首次启动，正在抓取数据...")
-        run_scrape()
+        try:
+            run_scrape()
+        except Exception as e:
+            print(f"  ⚠️ 首次抓取失败: {e}")
+            print(f"  服务器仍将启动，稍后可手动刷新")
     else:
         print(f"\n📚 已有 {len(articles)} 条缓存数据\n")
 
