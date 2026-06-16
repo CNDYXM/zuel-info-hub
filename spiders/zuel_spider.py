@@ -470,3 +470,5 @@ async def crawl_all(sources, output_path):
 def run_spider(sources, output_path):
     """对外接口（保持签名一致）"""
     return asyncio.run(crawl_all(sources, output_path))
+
+# v1.2.0 build 20260617

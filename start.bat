@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 chcp 65001 >nul
 cd /d %~dp0
 
@@ -38,3 +38,5 @@ echo.
 
 call venv\Scripts\python.exe app.py
 pause
+
+REM v1.2.0 build 20260617

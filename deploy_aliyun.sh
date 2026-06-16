@@ -14,3 +14,5 @@ docker run -d --name xgchao --restart always -p 80:5000 -v /opt/zuel-info-hub/da
 IP=$(curl -s ifconfig.me)
 echo ""
 echo "✅ http://$IP"
+
+# v1.2.0 build 20260617

@@ -33,3 +33,5 @@ WORKDIR /app
 
 EXPOSE 5000
 CMD ["python", "-u", "app.py"]
+
+# v1.2.0 build 20260617

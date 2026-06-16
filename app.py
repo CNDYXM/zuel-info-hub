@@ -297,3 +297,5 @@ if __name__ == "__main__":
         print(f"\n📚 已有 {len(articles)} 条缓存数据\n")
 
     app.run(host="0.0.0.0", port=PORT, debug=False)
+
+# v1.2.0 build 20260617

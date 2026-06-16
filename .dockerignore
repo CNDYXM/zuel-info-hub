@@ -4,3 +4,5 @@ __pycache__/
 .git/
 data/
 .DS_Store
+
+# v1.2.0 build 20260617

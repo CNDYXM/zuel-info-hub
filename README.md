@@ -119,3 +119,5 @@ zuel-info-hub/
 ## 📄 License
 
 MIT · 识舟 × 江渡秋
+
+# v1.2.0 build 20260617
