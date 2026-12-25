@@ -55,7 +55,7 @@ def _sample_articles():
 
 
 def test_app_version_and_no_session_secret(client):
-    assert web.APP_VERSION == "1.3.2"
+    assert web.APP_VERSION == "1.3.3"
     assert web.app.secret_key is None
     assert not hasattr(web, "ADMIN_PASS")
     assert not hasattr(web, "FB_PATH")
@@ -126,14 +126,15 @@ def test_excluded_columns_never_enter_api_while_unknown_cid_keeps_fallback(clien
     assert client.get("/api/articles?category=教科动态").get_json()["total"] == 0
 
 
-def test_api_defensively_caps_overlong_cached_title(client):
+def test_api_preserves_full_title_and_leaves_display_clamp_to_frontend(client):
     today = now_local().date().isoformat()
-    _write_articles(articles=[{"title": "题" * 90, "url": "https://wellan.zuel.edu.cn/2026/1225/c1668a1/page.htm",
+    full_title = "题" * 90
+    _write_articles(articles=[{"title": full_title, "url": "https://wellan.zuel.edu.cn/2026/1225/c1668a1/page.htm",
                               "date": today, "source": "文澜新闻网", "category": "综合新闻"}])
     _fresh_meta()
     d = client.get("/api/articles").get_json()
-    title = d["articles"][0]["title"]
-    assert len(title) == 60 and title == "题" * 59 + "…"
+    # 数据层不再破坏性截断；页面显示层才按 60 字加 …，并可悬停查看完整标题
+    assert d["articles"][0]["title"] == full_title
 
 
 def test_stale_meta_marks_payload(client):

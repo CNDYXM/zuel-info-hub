@@ -477,7 +477,8 @@ function renderArticles(){
     const title = document.createElement('div');
     title.className = 'title';
     const safeUrl = getSafeUrl(a.url);
-    const titleText = clampTitle(a.title);
+    const fullTitle = a.title == null ? '' : String(a.title);
+    const titleText = clampTitle(fullTitle);
     if(safeUrl){
       // 标题即唯一可聚焦链接，::after 覆盖整卡作为点击区；不再嵌套第二个可交互元素
       const link = document.createElement('a');
@@ -485,9 +486,12 @@ function renderArticles(){
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = titleText;
+      // 页面仍按最长 60 字用 … 收束，但数据与悬停提示保留完整标题
+      if(titleText !== fullTitle) link.title = fullTitle;
       title.appendChild(link);
     }else{
       title.textContent = titleText;
+      if(titleText !== fullTitle) title.title = fullTitle;
       card.classList.add('is-unlinked');
     }
 

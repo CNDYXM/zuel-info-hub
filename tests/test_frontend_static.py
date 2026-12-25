@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATES = [ROOT / "templates" / "index.html", ROOT / "templates" / "changelog.html"]
+TEMPLATES = [ROOT / "templates" / "index.html", ROOT / "templates" / "changelog.html", ROOT / "templates" / "disclaimer.html"]
 
 
 def _read(rel):
@@ -24,7 +24,7 @@ def test_templates_have_no_remote_runtime_dependencies_or_leaked_keys(path):
 def test_feedback_and_admin_features_are_completely_removed():
     assert not (ROOT / "templates" / "admin.html").exists()
     assert not (ROOT / "data" / "feedback.json").exists()
-    for rel in ("templates/index.html", "templates/changelog.html", "static/js/index.js", "static/js/changelog.js", "static/css/index.css", "static/css/changelog.css"):
+    for rel in ("templates/index.html", "templates/changelog.html", "templates/disclaimer.html", "static/js/index.js", "static/js/changelog.js", "static/js/disclaimer.js", "static/css/index.css", "static/css/changelog.css", "static/css/disclaimer.css"):
         text = _read(rel)
         for removed in ("建言", "入阁", "fbModal", "fb-modal", "toggleFb", "submitFb", "/api/feedback", 'href="/admin"'):
             assert removed not in text, f"{rel} 仍有已取消的反馈/后台残留 {removed}"
@@ -94,6 +94,8 @@ def test_index_renders_untrusted_fields_with_dom_api_only():
     render_articles = js.split("function renderArticles", 1)[1].split("function updateActiveFilters", 1)[0]
     assert "innerHTML" not in render_articles
     assert "link.textContent = titleText" in render_articles and "link.rel = 'noopener noreferrer'" in render_articles
+    assert "const fullTitle = a.title == null ? '' : String(a.title);" in render_articles
+    assert "const titleText = clampTitle(fullTitle);" in render_articles and "if(titleText !== fullTitle) link.title = fullTitle;" in render_articles
     changelog_js = _read("static/js/changelog.js")
     assert "/changelog?ts=" in changelog_js and "cache: 'no-store'" in changelog_js
     assert "categoryMeta: {{ category_meta|tojson }}" in template
@@ -168,10 +170,11 @@ def test_official_lunar_api_calibration_has_validation_timeout_cache_and_fallbac
 def test_author_signature_is_jiang_duqiu_only():
     import app as web
     assert web.APP_AUTHOR == "江渡秋"
-    for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "static/js/index.js"):
+    for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "templates/disclaimer.html", "static/js/index.js", "static/js/disclaimer.js", "LICENSE"):
         assert "识舟" not in _read(rel), rel
     rendered = web.app.test_client().get("/").get_data(as_text=True)
-    assert "v1.3.2 · 江渡秋" in rendered
+    assert "v1.3.3 · 江渡秋" in rendered
+    assert 'href="/disclaimer"' in rendered and "声明与说明" in rendered
 
 
 def test_marked_vendor_is_local_and_licensed():
@@ -197,8 +200,9 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     for retired in ("教科动态", "党建工作", "就业招聘", "规章制度", '"其他资讯": {'):
         assert retired not in index, retired
     assert "学工团学、校园活动与师生风采" in index and "学子风采" not in index
-    assert "v1.3.2 · 江渡秋" in index
+    assert "v1.3.3 · 江渡秋" in index
     assert 'href="changelog.html"' in index
+    assert 'href="disclaimer.html"' in index and "footer-statement" in index
     assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
     assert index.index('src="static/js/calendar-data.js"') < index.index('src="static/js/index.js"')
     assert 'class="btn-refresh"' not in index
@@ -207,8 +211,12 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     assert 'src="static/vendor/marked.min.js"' in changelog
     assert 'href="static/css/changelog.css"' in changelog and 'src="static/js/changelog.js"' in changelog
     assert 'href="index.html"' in changelog
+    assert 'href="disclaimer.html"' in changelog and "footer-statement" in changelog
+    disclaimer = (out / "disclaimer.html").read_text(encoding="utf-8")
+    assert "声明与说明" in disclaimer and 'href="static/css/disclaimer.css"' in disclaimer and 'src="static/js/disclaimer.js"' in disclaimer
+    assert 'href="index.html"' in disclaimer and 'href="changelog.html"' in disclaimer
     assert (out / ".nojekyll").is_file()
-    for rel in ("static/vendor/marked.min.js", "static/css/index.css", "static/js/index.js", "static/js/calendar-data.js", "static/css/changelog.css", "static/js/changelog.js"):
+    for rel in ("static/vendor/marked.min.js", "static/css/index.css", "static/js/index.js", "static/js/calendar-data.js", "static/css/changelog.css", "static/js/changelog.js", "static/css/disclaimer.css", "static/js/disclaimer.js"):
         assert (out / rel).is_file(), rel
     assert not (out / "api" / "stats").exists()
     assert {p.name for p in (out / "api").iterdir()} == {"articles", "sources", "changelog"}
@@ -220,8 +228,10 @@ def test_static_build_outputs_pages_and_api(tmp_path):
         assert key in payload
     for a in payload["articles"]:
         assert set(a) >= {"title", "url", "date", "source", "category"}
-        assert len(a["title"]) <= 60
         assert a["url"].startswith("https://") and "zuel.edu.cn" in a["url"]
+    # 数据与接口保留完整抓取标题（>60 字的也未被破坏性截断），显示层负责 60 字 + …
+    assert any(len(a["title"]) > 60 for a in payload["articles"])
+    assert all(not a["title"].endswith("…") for a in payload["articles"])
 
     sources = json.loads((out / "api" / "sources").read_text(encoding="utf-8"))
     assert "通知公告" in sources and "教务部" in sources["通知公告"]

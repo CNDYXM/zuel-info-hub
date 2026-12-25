@@ -116,18 +116,46 @@ def norm_url(href, base):
     return base.rstrip("/") + "/" + href.lstrip("/")
 
 
-MAX_TITLE_LENGTH = 60
+# 列表模板中真正承载标题的子元素 class（如法学院、文澜新闻网等的 .news_title）
+_TITLE_CLASS_RE = re.compile(
+    r"^(?:news[_-]?title|newsTitle|arti(?:cle)?[_-]?title|artiTitle|articleTitle|title)$"
+)
+# 尾部展示性日期/日程：2026.12.24、2026-12-22、2026年12月24日15:30 + 短地点
+_TRAILING_SCHEDULE_RE = re.compile(
+    r"(?<!\d)(?:19|20)\d{2}"
+    r"(?:年\d{1,2}月\d{1,2}日|[-./]\d{1,2}[-./]\d{1,2})"
+    r"(?:[（(]周?[一二三四五六日][)）])?"
+    r"(?:\s*\d{1,2}[:：]\d{2}(?:[^，。；;！？!?]{0,32})?)?\s*$"
+)
 
 
-def truncate_title(title, limit=MAX_TITLE_LENGTH):
-    """标题最多保留 limit 个字符（含省略号），超出时末尾用单个 … 收束。"""
-    if not isinstance(title, str) or len(title) <= limit:
-        return title
-    return title[:limit - 1].rstrip() + "…"
+def extract_anchor_title(a):
+    """从列表链接提取标题：优先语义化标题子元素，其次完整 title 属性，最后才用整段可见文字。
+
+    部分学院把发布日期、主讲人、讲座时间和地点全部拼进 <a>，整段取文字会混入元数据；
+    也有站点用 CSS 省略号截短可见文字，但 title 属性或子元素里保留完整标题。
+    """
+    semantic = []
+    for node in a.find_all(True):
+        classes = node.get("class") or []
+        if any(_TITLE_CLASS_RE.match(c) for c in classes):
+            text = node.get_text(strip=True)
+            if len(text) >= 5:
+                semantic.append(text)
+    attr = (a.get("title") or "").strip()
+    if semantic:
+        best = max(semantic, key=len)
+        # 语义节点本身若被显式省略而 title 属性更完整，采用完整属性
+        if attr and len(attr) > len(best) and (best.endswith("…") or best.endswith("...") or attr.startswith(best.rstrip("…."))):
+            return attr
+        return best
+    if attr:
+        return attr
+    return a.get_text(strip=True)
 
 
 def clean_title(title):
-    """清洗标题：去前部日期前缀、去尾部活动元数据，并截断到 60 字以内。"""
+    """清洗标题：去前部日期前缀、去尾部展示性日期/地点元数据；保留完整标题，不在数据层截断。"""
     if not title or len(title) < 8:
         return title
 
@@ -143,7 +171,11 @@ def clean_title(title):
         r'^\d{1,2}月\d{1,2}日\s*',           # 6月12日
         r'^\d{1,2}月\s*',                     # 6月
         # 六月14 / 六月14活动；日数须为合法日期且后面不再跟数字，避免把“十二月2027-2028年…”误当日期前缀
-        r'^[零一二三四五六七八九十]{1,2}月(?:0?[1-9]|[12]\d|3[01])日?(?!\d)\s*(?=[一-鿿【《〈「『（(〔“"])',
+        r'^[零一二三四五六七八九十]{1,2}月\s*(?:0?[1-9]|[12]\d|3[01])日?(?!\d)\s*(?=[一-鿿【《〈「『（(〔“"])',
+        # 中文月+日紧贴四位年份：十二月232026年度… → 2026年度…（区别于“十二月2027-2028年”）
+        r'^[零一二三四五六七八九十]{1,2}月\s*(?:0?[1-9]|[12]\d|3[01])(?=(?:19|20)\d{2}(?:年|年度|[-—/]))',
+        # 部分旧列表只显示中文月份：十二月金融学院… → 金融学院…；不碰“十二月2027-2028年…”这类年份开头
+        r'^[零一二三四五六七八九十]{1,2}月(?=[一-鿿【《〈「『（(〔“"])',
         r'^\d{2}(?=[一-鿿])',                 # 26会计学院 → 2位数字紧跟中文
     ]
 
@@ -167,38 +199,21 @@ def clean_title(title):
         if len(stripped) >= 5:
             title = stripped
 
-    # ── 去尾部活动/正文元数据 ──
-    # 某些站点在链接文本中拼接了时间地点或内容预览，如：
-    # "...方法论侯猛2026年6月14日..." 或 "...斩获佳绩近日，第十六届..."
-    if len(title) > 50:
-        min_pos = len(title) * 2 // 5   # 只查找后 3/5 区域
-        cut_pos = None
+    # ── 去尾部展示性日期/日程元数据（仅作无语义标题节点时的兜底） ──
+    # 例：教务部“...深度解读2026-12-22”、法学院“标题+主讲人+2026年12月24日15:30+地点”。
+    # 不再用“末尾任意 2–4 个汉字都当姓名”的贪婪规则，避免把标题最后的“应用”切成“应”。
+    m = _TRAILING_SCHEDULE_RE.search(title)
+    if m and m.start() >= 5:
+        prefix = title[:m.start()].rstrip()
+        # 讲座标题本身以“叶强：”开头、尾部又重复一次主讲人时，连同重复姓名一起去掉
+        speaker = re.match(r'^([一-鿿·•]{2,8})[：:]', prefix)
+        if speaker and prefix.endswith(speaker.group(1)):
+            candidate = prefix[:-len(speaker.group(1))].rstrip()
+            if len(candidate) >= 5:
+                prefix = candidate
+        title = prefix
 
-        # A：姓名(2-4字)+YYYY年M月D日
-        m = re.search(r'[一-鿿]{2,4}\d{4}年\d{1,2}月\d{1,2}日', title[min_pos:])
-        if m:
-            cut_pos = min_pos + m.start()
-        # B：YYYY年M月D日(周X)+时间
-        if cut_pos is None:
-            m = re.search(r'\d{4}年\d{1,2}月\d{1,2}日[（(]周[一二三四五六日][)）]\s*\d{1,2}:\d{2}', title[min_pos:])
-            if m:
-                cut_pos = min_pos + m.start()
-        # C：YYYY年M月D日+时间
-        if cut_pos is None:
-            m = re.search(r'\d{4}年\d{1,2}月\d{1,2}日\s*\d{1,2}:\d{2}', title[min_pos:])
-            if m:
-                cut_pos = min_pos + m.start()
-        # D：正文开头标志（"近日，"、"据悉，"、"本网讯" 等）
-        if cut_pos is None:
-            m = re.search(r'(?:近日[，,、]|据悉[，,、]|本网[讯电]|通讯员|来源[:：]|记者[:：])', title[min_pos:])
-            if m:
-                cut_pos = min_pos + m.start()
-
-        if cut_pos is not None and cut_pos >= min_pos:
-            title = title[:cut_pos].strip()
-            title = re.sub(r'(?:主持人|主讲人|报告人|通讯员|作者)[：:]?$', '', title).strip()
-
-    return truncate_title(title)
+    return title.strip()
 
 
 CID_PATTERN = re.compile(r"/c(\d+)a\d+/", re.I)
@@ -234,8 +249,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
                 "li a[href$='.htm']", "li a[href$='.html']", "li a"]:
         for a in soup.select(sel):
             href = norm_url(a.get("href", ""), base_url)
-            # 优先取 title 属性（含完整标题），兜底用可见文本
-            title = a.get("title") or a.get_text(strip=True)
+            title = extract_anchor_title(a)
             if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href):
                 continue
             if not is_article(href, title) or not is_recent_url(href):
@@ -259,7 +273,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
     if len(links) < 3:
         for a in soup.find_all("a", href=True):
             href = norm_url(a.get("href", ""), base_url)
-            title = a.get("title") or a.get_text(strip=True)
+            title = extract_anchor_title(a)
             if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href):
                 continue
             if not is_article(href, title) or not is_recent_url(href):
@@ -497,7 +511,6 @@ def _merge_articles(site_results, old_articles, now):
             if not raw.get("url") or is_excluded_url(raw["url"]):
                 continue
             a = dict(raw)
-            a["title"] = truncate_title(a.get("title", ""))
             if parse_article_date(a.get("date")) is None:
                 a["date"] = "近日"
                 a["first_seen"] = now_iso
@@ -514,7 +527,8 @@ def _merge_articles(site_results, old_articles, now):
         a = dict(raw)
         if not _is_recent(a, now):
             continue
-        a["title"] = truncate_title(a.get("title", ""))
+        # 旧缓存标题也重新做无损清洗（去遗留日期前缀/尾部日程），已截短的旧标题由新抓结果覆盖
+        a["title"] = clean_title(a.get("title", ""))
         title = a.get("title", "")
         if not title or not is_article(url, title):
             continue

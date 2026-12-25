@@ -66,6 +66,7 @@ def build(output_dir):
             api_base="api",
             asset_prefix="static",
             changelog_url="changelog.html",
+            disclaimer_url="disclaimer.html",
         )
         changelog_html = render_template(
             "changelog.html",
@@ -73,9 +74,21 @@ def build(output_dir):
             api_base="api",
             asset_prefix="static",
             home_url="index.html",
+            disclaimer_url="disclaimer.html",
+        )
+        disclaimer_html = render_template(
+            "disclaimer.html",
+            version=web.APP_VERSION,
+            author=web.APP_AUTHOR,
+            updated=web.DECLARATION_UPDATED,
+            static_mode=True,
+            asset_prefix="static",
+            home_url="index.html",
+            changelog_url="changelog.html",
         )
     atomic_write_text(out / "index.html", index_html)
     atomic_write_text(out / "changelog.html", changelog_html)
+    atomic_write_text(out / "disclaimer.html", disclaimer_html)
     return {"output": str(out), "articles": len(recent), "is_stale": flags["is_stale"]}
 
 

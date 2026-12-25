@@ -12,7 +12,7 @@ from config import (
     PORT, SOURCES, CATEGORY_META, FALLBACK_CATEGORY, RECENT_DAYS, STALE_AFTER_HOURS,
     REFRESH_COOLDOWN_SECONDS, REFRESH_RATE_LIMIT, REFRESH_RATE_WINDOW_SECONDS,
 )
-from spiders.zuel_spider import classify_by_cid, is_excluded_url, run_spider, truncate_title
+from spiders.zuel_spider import classify_by_cid, is_excluded_url, run_spider
 from storage import read_json
 from timeutils import TZ, filter_recent_articles, now_local, parse_first_seen
 
@@ -31,7 +31,8 @@ _last_summary = {}
 _last_refresh_started = 0.0
 _refresh_hits = {}
 
-APP_VERSION = "1.3.2"
+APP_VERSION = "1.3.3"
+DECLARATION_UPDATED = "2026-12-26"
 APP_AUTHOR = "江渡秋"
 
 
@@ -52,8 +53,6 @@ def load_articles():
             continue
         b = dict(a)
         b["category"] = classify_by_cid(b.get("url")) or FALLBACK_CATEGORY
-        if "title" in b:
-            b["title"] = truncate_title(b["title"])
         normalized.append(b)
     return normalized
 
@@ -224,7 +223,8 @@ def index():
                            static_mode=False,
                            api_base="/api",
                            asset_prefix="/static",
-                           changelog_url="/changelog")
+                           changelog_url="/changelog",
+                           disclaimer_url="/disclaimer")
 
 
 @app.route("/api/articles")
@@ -294,7 +294,15 @@ def api_refresh_status():
 def changelog():
     """更新日志页面"""
     return render_template("changelog.html", static_mode=False, api_base="/api",
-                           asset_prefix="/static", home_url="/")
+                           asset_prefix="/static", home_url="/", disclaimer_url="/disclaimer")
+
+
+@app.route("/disclaimer")
+def disclaimer():
+    """声明与说明：项目性质、内容来源、隐私、使用边界与权利通知。"""
+    return render_template("disclaimer.html", version=APP_VERSION, author=APP_AUTHOR,
+                           updated=DECLARATION_UPDATED, static_mode=False, asset_prefix="/static",
+                           home_url="/", changelog_url="/changelog")
 
 
 @app.route("/api/changelog")

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="晓观潮项目性质、信息来源、知识产权、隐私保护、使用规范与权利通知说明。">
+<title>声明与说明 · 晓观潮</title>
+<script>
+// 在首屏绘制前应用主题，避免深浅色闪屏
+(function(){try{var saved=localStorage.getItem('zuel-theme');var h=new Date().getHours();document.documentElement.setAttribute('data-theme',saved||(h>=17||h<6?'dark':'light'));}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
+</script>
+<link rel="stylesheet" href="{{ asset_prefix }}/css/disclaimer.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="statement-header">
+  <div class="header-inner">
+    <a class="brand" href="{{ home_url }}" aria-label="晓观潮首页">
+      <span class="brand-name">晓<span class="gold">观</span>潮</span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-sub">声明与说明</span>
+    </a>
+    <div class="header-actions">
+      <a class="back-home" href="{{ home_url }}"><span aria-hidden="true">←</span> 返回首页</a>
+      <button class="btn-theme" id="btnTheme" type="button" onclick="toggleTheme()" title="朝夕切换" aria-label="切换深色或浅色模式" aria-pressed="false">🌙</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="statement-hero" aria-labelledby="pageTitle">
+    <div class="hero-kicker"><span class="seal" aria-hidden="true">凡例</span><span class="eyebrow">STATEMENT &amp; NOTES</span></div>
+    <h1 id="pageTitle">声明与说明</h1>
+    <p class="hero-lead">本页说明「晓观潮 · ZUEL 信息聚合」的项目性质、信息来源、处理边界、使用规则与权利通知渠道。我们希望在提供便捷索引的同时，尊重来源网站、原作者与每一位访问者的合法权益。</p>
+    <dl class="hero-meta">
+      <div><dt>更新日期</dt><dd>{{ updated }}</dd></div>
+      <div><dt>适用版本</dt><dd>v{{ version }}</dd></div>
+      <div><dt>项目署名</dt><dd>{{ author }}</dd></div>
+      <div><dt>项目性质</dt><dd>非官方 · 个人开源</dd></div>
+    </dl>
+  </section>
+
+  <aside class="notice-banner" aria-label="重要提示">
+    <span class="notice-mark" aria-hidden="true">!</span>
+    <div>
+      <strong>请先阅读</strong>
+      <p>晓观潮是<strong>非官方、非营利的个人开源项目</strong>，与中南财经政法大学及其所属单位、各信息来源网站不存在隶属、授权、合作或背书关系。本站内容仅为公开信息的索引与导航，不构成学校官方发布。</p>
+    </div>
+  </aside>
+
+  <div class="statement-layout">
+    <nav class="toc" aria-label="本页目录">
+      <div class="toc-title">本页目录</div>
+      <ol>
+        <li><a href="#nature"><span>01</span>项目性质与定位</a></li>
+        <li><a href="#service"><span>02</span>服务内容与信息边界</a></li>
+        <li><a href="#copyright"><span>03</span>信息来源与知识产权</a></li>
+        <li><a href="#access"><span>04</span>抓取与访问原则</a></li>
+        <li><a href="#privacy"><span>05</span>个人信息与隐私保护</a></li>
+        <li><a href="#accuracy"><span>06</span>准确性与免责说明</a></li>
+        <li><a href="#usage"><span>07</span>用户使用规范</a></li>
+        <li><a href="#changes"><span>08</span>开源许可、变更与联系</a></li>
+      </ol>
+    </nav>
+
+    <article class="statement-document" aria-label="声明与说明全文">
+      <section class="statement-section" id="nature" style="--i:0">
+        <div class="section-head"><span class="section-no" aria-hidden="true">01</span><h2>项目性质与定位</h2></div>
+        <p>晓观潮是一个面向中南财经政法大学信息公开场景的个人学习与技术交流项目，不以营利为目的，不代表学校立场，也不是学校认可的官方信息发布渠道。</p>
+        <ul>
+          <li>本项目仅提供信息公开索引服务，不提供新闻采编、评论、论坛、交易或任何形式的账号服务。</li>
+          <li>页面中出现的学校名称、学院名称、站点名称及标识仅用于说明信息来源与适用场景，相关名称与标识的权利归各自权利人所有。</li>
+          <li>项目代码开源不代表权利人授权使用其名称、标识、页面设计或内容；任何第三方不得以本项目名义冒充官方或暗示获得授权。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="service" style="--i:1">
+        <div class="section-head"><span class="section-no" aria-hidden="true">02</span><h2>服务内容与信息边界</h2></div>
+        <p>本站汇总来源网站近期公开展示的信息条目，按北京时间保留近七个自然日的索引。常规字段仅包括标题、原文链接、来源、日期与频道分类；无明确日期的条目以首次发现时间记录。</p>
+        <ul>
+          <li><strong>不搬运原文：</strong>不保存或展示原网站正文全文、图片、音视频、附件及下载文件，页面仅显示标题、来源、日期等索要信息并提供原文链接。</li>
+          <li><strong>标题格式处理：</strong>为防止列表页的日期、主讲人、时间地点等展示性文字混入标题，系统可能作有限清洗。完整标题保留在数据中；页面为版式统一，最长显示 60 个字符，超出以“…”收束，悬停可查看完整标题，具体以原文为准。</li>
+          <li><strong>频道分类：</strong>分类只依据原文 URL 中的官网栏目编号（cID），不代表对文章主题、法律性质或重要程度的实质判断。同一主题可能因发布栏目不同而进入不同频道，频道名称也可能与原栏目名不同。</li>
+          <li>“今日”“昨日”“近日”、自动归档与陈旧提示均为辅助阅读的展示信息，不是对原文发布时间或效力的法律认定。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="copyright" style="--i:2">
+        <div class="section-head"><span class="section-no" aria-hidden="true">03</span><h2>信息来源与知识产权</h2></div>
+        <p>本站条目来自各来源网站无需登录即可访问的公开页面。文章标题、正文、图片及其他内容的著作权及相关权益归原网站、原作者或其他合法权利人所有。</p>
+        <ul>
+          <li>本站展示有限标题并附明确来源与原文链接，目的限于信息索引、检索导航和学习交流，不替代原网站，也不表示权利人认可本站观点或服务。</li>
+          <li>如权利人认为某条标题的展示或处理方式不当、可能超出合理使用边界，可通过下方联系渠道通知我们。我们将核实并视情况及时更正、遮蔽或移除相关内容。</li>
+          <li>晓观潮项目原创代码与文档的许可范围见项目仓库 <code>LICENSE</code>；该许可不覆盖来源网站内容、第三方商标、托管平台资源或香港天文台数据。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="access" style="--i:3">
+        <div class="section-head"><span class="section-no" aria-hidden="true">04</span><h2>抓取与访问原则</h2></div>
+        <ul>
+          <li><strong>仅访问公开页面：</strong>采集对象限于面向公众开放、无需账号登录或身份认证即可访问的页面，不获取或保存任何访问凭据、Cookie、会话令牌、内网资料或付费内容。</li>
+          <li><strong>控制访问强度：</strong>采用低频定时任务、有限并发与同站点请求间隔，并阻止图片、媒体、字体和样式表加载，尽量减少对来源网站的负担。</li>
+          <li><strong>尊重站点意愿：</strong>若来源网站更新访问规则、明确反对收录或提出合理限制，我们将停止或调整对相关栏目的抓取。自动化访问不等同于已获得来源网站明示授权。</li>
+          <li>采集仅用于生成公开信息的标题索引，不用于绕过账号权限、攻击系统、批量建立用户画像或其他违法活动。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="privacy" style="--i:4">
+        <div class="section-head"><span class="section-no" aria-hidden="true">05</span><h2>个人信息与隐私保护</h2></div>
+        <ul>
+          <li><strong>不设账号与互动：</strong>本站不提供注册、登录、留言或评论，不主动收集访问者姓名、学号、联系方式、精确位置等信息，也不使用广告、统计分析、跨站追踪 Cookie 或设备指纹。</li>
+          <li><strong>浏览器本地存储：</strong>仅在本地保存明暗主题偏好；香港天文台农历校准结果按日期临时保存在当前标签页的 <code>sessionStorage</code>，不会回传本项目运营者。</li>
+          <li><strong>托管与第三方请求：</strong>页面由 GitHub Pages 托管，域名解析使用 Cloudflare；两者可能依其自身规则处理访问日志。页面会向香港天文台官方接口请求当日农历，该请求仅含日期，不携带 Cookie 或来源页地址，但对方仍会看到访问者网络 IP。相关处理适用其各自隐私政策。</li>
+          <li><strong>公开信息中的姓名：</strong>来源网站的公开通知、讲座或表彰标题可能包含师生姓名。本站仅随公开标题作索引展示，不另行建立个人档案、不作敏感画像或商业利用；相关更正或删除请求可通过下方渠道提出。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="accuracy" style="--i:5">
+        <div class="section-head"><span class="section-no" aria-hidden="true">06</span><h2>准确性与免责说明</h2></div>
+        <ul>
+          <li>受来源网站更新、页面结构、网络状况及自动化处理限制，本站不保证信息绝对实时、完整、准确或始终可用。标题清洗、分类归档或页面缓存可能出现延迟、遗漏或误差，<strong>一切以来源网站原始发布为准</strong>。</li>
+          <li>官方农历日期优先由香港天文台 API 校准，节气依据其官方年表；历法显示仅供文化参考，不构成任何法律、行政或宗教效力认定。</li>
+          <li>本站按“现状”提供。对于因信息延迟、链接失效、第三方服务中断或使用本站内容产生的损失，在法律允许范围内不承担赔偿责任；因故意、重大过失或依法不得免除的责任除外。</li>
+          <li>原文链接指向第三方网站，其内容、网络安全与隐私实践由该第三方负责。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="usage" style="--i:6">
+        <div class="section-head"><span class="section-no" aria-hidden="true">07</span><h2>用户使用规范</h2></div>
+        <ul>
+          <li>应遵守法律法规、公序良俗及来源网站的使用规则，不得利用本站从事侵权、骚扰、欺诈、传播违法信息或其他不正当活动。</li>
+          <li>不得批量抓取、探测、攻击或干扰本站及其托管服务，不得冒用“官方”“学校授权”等名义误导他人。</li>
+          <li>引用、转载或商业使用来源文章，应自行取得权利人许可并保留署名；不得删除或篡改来源标识后冒充原创。</li>
+        </ul>
+      </section>
+
+      <section class="statement-section" id="changes" style="--i:7">
+        <div class="section-head"><span class="section-no" aria-hidden="true">08</span><h2>开源许可、变更与联系</h2></div>
+        <ul>
+          <li><strong>开源许可：</strong>项目原创代码采用 MIT License，详见仓库根目录 <code>LICENSE</code>；本地托管的 marked 遵循其 MIT 许可，香港天文台历法数据版权归原机构所有。</li>
+          <li><strong>声明更新：</strong>本页随项目版本更新，重大调整时将同步修订更新日期与适用版本，并在更新日志中记录。更新后的内容自本页载明日期起适用。</li>
+          <li><strong>联系与权利通知：</strong>功能建议、内容纠错、隐私或版权投诉请通过 <a href="https://github.com/CNDYXM/zuel-info-hub/issues" target="_blank" rel="noopener noreferrer">项目 GitHub Issues</a> 提交，并注明相关页面链接、来源、具体问题及权利依据。我们将在合理期限内核实并依法处理。</li>
+          <li>如本声明的部分内容被认定无效或不可执行，不影响其余条款的适用；本声明为项目公开说明，不构成正式法律意见。</li>
+        </ul>
+      </section>
+
+      <div class="document-seal" aria-hidden="true"><span>凡例</span><small>晓观潮 · 二〇二六</small></div>
+    </article>
+  </div>
+</main>
+
+<footer class="statement-footer">
+  <div class="footer-inner">
+    <p class="footer-motto">钟声渡晓南 · 七日一巡来</p>
+    <nav class="footer-links" aria-label="站点链接">
+      <a href="{{ home_url }}">首页</a><span aria-hidden="true">·</span>
+      <a href="{{ changelog_url }}">更新日志</a><span aria-hidden="true">·</span>
+      <span aria-current="page">声明与说明</span>
+    </nav>
+    <p class="footer-meta">v{{ version }} · {{ author }} · 非官方校园信息索引</p>
+  </div>
+</footer>
+
+<script src="{{ asset_prefix }}/js/disclaimer.js"></script>
+</body>
+</html>

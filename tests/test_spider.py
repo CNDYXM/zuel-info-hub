@@ -2,6 +2,7 @@ import asyncio
 import json
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -70,18 +71,66 @@ def test_clean_title_is_idempotent_for_stored_titles():
         assert sp.clean_title(once) == once
 
 
-def test_title_is_capped_at_60_chars_with_ellipsis():
+def test_clean_title_preserves_full_title_and_display_layer_clamps_to_60():
     sixty = "字" * 60
     assert sp.clean_title(sixty) == sixty
-    assert len(sp.clean_title(sixty)) == 60
     long_title = "题" * 80
-    result = sp.clean_title(long_title)
-    assert result == "题" * 59 + "…"
-    assert len(result) == 60 and result.endswith("…")
-    assert sp.truncate_title("短标题") == "短标题"
-    assert sp.truncate_title(None) is None
-    # 截断前去掉第 59 位后多余的空白，避免“字 + 空格 + …”
-    assert sp.truncate_title("标" * 55 + "     " + "题" * 20) == "标" * 55 + "…"
+    # 数据层保留完整标题，不再破坏性截断；前端 clampTitle 负责 60 字 + …
+    assert sp.clean_title(long_title) == long_title
+    assert not hasattr(sp, "truncate_title")
+    front = (Path(__file__).resolve().parents[1] / "static" / "js" / "index.js").read_text(encoding="utf-8")
+    assert "MAX_TITLE_CHARS = 60" in front and "chars.slice(0, MAX_TITLE_CHARS - 1)" in front
+    assert "if(titleText !== fullTitle) link.title = fullTitle" in front
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("我校举行数智时代城市治理专题研讨会2026.12.24", "我校举行数智时代城市治理专题研讨会"),
+    ("我校本科生院院长钱学锋教授在教育部“习近平经济思想概论”虚拟教研室集体备课会上作深度解读2026-12-22", "我校本科生院院长钱学锋教授在教育部“习近平经济思想概论”虚拟教研室集体备课会上作深度解读"),
+    ("第二十一届基地硕博论坛成功召开2026-12-22", "第二十一届基地硕博论坛成功召开"),
+    ("叶强：《未成年人网络保护条例》司法适用解读叶强2026年12月24日15:30文湛楼309会议室", "叶强：《未成年人网络保护条例》司法适用解读"),
+])
+def test_clean_title_strips_trailing_display_dates_and_repeated_speaker_metadata(raw, expected):
+    assert sp.clean_title(raw) == expected
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("十二月232026年度“江虹财税法奖学金”获奖情况公示", "2026年度“江虹财税法奖学金”获奖情况公示"),
+    ("十二月金融学院2027年大学生创新创业计划项目拟预立项结果的公示", "金融学院2027年大学生创新创业计划项目拟预立项结果的公示"),
+])
+def test_clean_title_strips_legacy_chinese_month_prefixes(raw, expected):
+    assert sp.clean_title(raw) == expected
+
+
+@pytest.mark.parametrize("raw", [
+    "关于2026年12月24日召开本科生教学工作会议的通知",
+    "学校召开2027年工作研讨会",
+    "十二月2027-2028年研究生教育教学改革项目材料公示",
+])
+def test_clean_title_does_not_remove_dates_that_are_part_of_title(raw):
+    assert sp.clean_title(raw) == raw
+
+
+def test_bs_extract_links_prefers_semantic_title_over_noisy_anchor_and_uses_full_title_attr():
+    from bs4 import BeautifulSoup
+
+    html = """
+    <ul class="list">
+      <li><a href="https://law.zuel.edu.cn/2026/1223/c16305a451045/page.htm">
+        <div class="news_meta"><span class="month">十二月</span><span class="days">23</span></div>
+        <div class="news_wz"><div class="news_title line2">法律人“四层三化”能力体系构建及其在跨境争议解决中的应用</div>
+        <div class="news_info"><p data-name="何栋民">何栋民</p><p>2026年12月28日10:00</p><p>文湛楼309会议室</p></div></div></a></li>
+      <li><a href="https://law.zuel.edu.cn/2026/1222/c16305a450977/page.htm">
+        <div class="news_meta">十二月22</div><div class="news_wz"><div class="news_title line2">叶强：《未成年人网络保护条例》司法适用解读</div>
+        <div class="news_info"><p>叶强</p><p>2026年12月24日15:30</p><p>文湛楼309会议室</p></div></div></a></li>
+      <li><a href="https://gsxy.zuel.edu.cn/2026/1225/c4108a451301/page.htm" title="“数智赋能全球商业实践”交叉微学程邀请校外专家入课堂，开展“AI商业创业实践”专题系列讲座">“数智赋能全球商业实践”交叉微学程邀请校外专家入课堂，开展“...…</a></li>
+    </ul>
+    """
+    links = sp.bs_extract_links(BeautifulSoup(html, "html.parser"), "https://law.zuel.edu.cn/", "法学院", "讲座预告")
+    titles = {a["url"].rsplit("/", 2)[-2]: a["title"] for a in links}
+    assert titles["c16305a451045"] == "法律人“四层三化”能力体系构建及其在跨境争议解决中的应用"
+    assert titles["c16305a450977"] == "叶强：《未成年人网络保护条例》司法适用解读"
+    assert titles["c4108a451301"] == "“数智赋能全球商业实践”交叉微学程邀请校外专家入课堂，开展“AI商业创业实践”专题系列讲座"
+    assert all("会议室" not in t and "2026年12月24日" not in t for t in titles.values())
 
 
 def test_recent_url_check_uses_beijing_today():
