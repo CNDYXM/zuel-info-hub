@@ -1,21 +1,15 @@
 """ZUEL 信息聚合 - 主程序"""
 
-import hmac
-import json
 import os
-import secrets
 import threading
 import time
-import uuid
 from collections import deque
 from datetime import datetime
 
-from flask import Flask, jsonify, render_template, request, session, redirect, has_request_context
+from flask import Flask, jsonify, render_template, request, has_request_context
 
 from config import (
     PORT, SOURCES, CATEGORY_NAMES, RECENT_DAYS, STALE_AFTER_HOURS,
-    FEEDBACK_MAX_LENGTH, FEEDBACK_CONTACT_MAX_LENGTH, FEEDBACK_PAGE_MAX_LENGTH,
-    FEEDBACK_RATE_LIMIT, FEEDBACK_RATE_WINDOW_SECONDS,
     REFRESH_COOLDOWN_SECONDS, REFRESH_RATE_LIMIT, REFRESH_RATE_WINDOW_SECONDS,
 )
 from spiders.zuel_spider import classify_by_cid, run_spider
@@ -24,32 +18,20 @@ from timeutils import TZ, filter_recent_articles, now_local, parse_first_seen
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "data", "articles.json")
-FB_PATH = os.path.join(BASE_DIR, "data", "feedback.json")
 META_PATH = os.path.join(BASE_DIR, "data", "crawl_meta.json")
 
-ADMIN_PASS = os.environ.get("ADMIN_PASS", "")
-_SECRET_FROM_ENV = bool(os.environ.get("SECRET_KEY"))
-
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",
-)
 app.json.ensure_ascii = False
 
 # ── 全局状态 ──
 _is_refreshing = False
 _refresh_lock = threading.RLock()
-_feedback_lock = threading.RLock()
 _rate_lock = threading.Lock()
 _last_summary = {}
 _last_refresh_started = 0.0
-_feedback_hits = {}
 _refresh_hits = {}
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.3.1"
 APP_AUTHOR = "识舟 × 江渡秋"
 APP_NAME = "晓观潮"
 APP_TAGLINE = "钟声渡晓南 · 七日一巡来"
@@ -228,35 +210,6 @@ def _consume_rate(bucket, key, limit, window):
     return 0
 
 
-def _token_matches(expected, supplied):
-    if not expected or not supplied:
-        return False
-    try:
-        return hmac.compare_digest(str(expected).encode("utf-8"), str(supplied).encode("utf-8"))
-    except (TypeError, ValueError):
-        return False
-
-
-def _csrf_token():
-    token = session.get("_csrf")
-    if not token:
-        token = secrets.token_urlsafe(32)
-        session["_csrf"] = token
-    return token
-
-
-def _csrf_ok():
-    return _token_matches(session.get("_csrf"), request.headers.get("X-CSRF-Token", ""))
-
-
-def _admin_enabled():
-    return bool(ADMIN_PASS)
-
-
-def _is_admin():
-    return _admin_enabled() and session.get("admin") is True
-
-
 @app.after_request
 def _security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -384,154 +337,6 @@ def api_changelog():
     return "# 晓观潮\n\n更新日志待书。", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
-# ── 反馈功能 ──
-
-def load_feedback():
-    try:
-        data = read_json(FB_PATH, [])
-    except (OSError, ValueError):
-        return []
-    return data if isinstance(data, list) else []
-
-
-def save_feedback(data):
-    atomic_write_json(FB_PATH, data)
-
-
-@app.route("/api/feedback", methods=["POST"])
-def api_feedback():
-    if not request.is_json:
-        return jsonify({"status": "error", "message": "请求格式有误"}), 415
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"status": "error", "message": "请求格式有误"}), 400
-
-    retry = 0
-    with _rate_lock:
-        retry = _consume_rate(_feedback_hits, _client_ip(), FEEDBACK_RATE_LIMIT, FEEDBACK_RATE_WINDOW_SECONDS)
-    if retry:
-        resp = jsonify({"status": "error", "message": "建言过于频繁，请稍后再试"})
-        resp.status_code = 429
-        resp.headers["Retry-After"] = str(retry)
-        return resp
-
-    raw_content = data.get("content", "")
-    raw_contact = data.get("contact", "")
-    raw_page = data.get("page", "")
-    if not isinstance(raw_content, str) or not isinstance(raw_contact, str) or not isinstance(raw_page, str):
-        return jsonify({"status": "error", "message": "提交内容格式有误"}), 400
-    content = raw_content.strip()
-    contact = raw_contact.strip()
-    page = raw_page.strip()
-    if not content:
-        return jsonify({"status": "error", "message": "请填写建言内容"}), 400
-    if len(content) > FEEDBACK_MAX_LENGTH:
-        return jsonify({"status": "error", "message": f"建言内容不能超过 {FEEDBACK_MAX_LENGTH} 字"}), 400
-    if len(contact) > FEEDBACK_CONTACT_MAX_LENGTH or len(page) > FEEDBACK_PAGE_MAX_LENGTH:
-        return jsonify({"status": "error", "message": "联系方式或页面标识过长"}), 400
-
-    with _feedback_lock:
-        fb = load_feedback()
-        fb.append({
-            "id": uuid.uuid4().hex,
-            "content": content,
-            "contact": contact,
-            "page": page,
-            "time": now_local().strftime("%Y.%m.%d %H:%M"),
-            "read": False,
-        })
-        save_feedback(fb)
-    return jsonify({"status": "ok"})
-
-
-# ── 管理后台 ──
-
-def _admin_disabled_response():
-    return ("后台未启用：请设置环境变量 ADMIN_PASS 后重启服务。", 503,
-            {"Content-Type": "text/plain; charset=utf-8"})
-
-
-@app.route("/admin", methods=["GET", "POST"])
-def admin_login():
-    if not _admin_enabled():
-        return _admin_disabled_response()
-    if request.method == "POST":
-        if not _token_matches(session.get("_csrf"), request.form.get("_csrf", "")):
-            return render_template("admin.html", page="login", error=True, csrf_token=_csrf_token()), 400
-        if _token_matches(ADMIN_PASS, request.form.get("pass", "")):
-            session.clear()
-            session["admin"] = True
-            session["_csrf"] = secrets.token_urlsafe(32)
-            return redirect("/admin/dashboard")
-        return render_template("admin.html", page="login", error=True, csrf_token=_csrf_token()), 401
-    if _is_admin():
-        return redirect("/admin/dashboard")
-    return render_template("admin.html", page="login", csrf_token=_csrf_token())
-
-
-@app.route("/admin/dashboard")
-def admin_dashboard():
-    if not _is_admin():
-        return redirect("/admin")
-    articles = get_recent_articles()
-    feedback = load_feedback()
-    unread = sum(1 for f in feedback if isinstance(f, dict) and not f.get("read"))
-    stats = {"total": len(articles), "sources": len(set(a.get("source") for a in articles)),
-             "feedback": len(feedback), "unread": unread}
-    recent_fb = [f for f in feedback if isinstance(f, dict)][-6:][::-1]
-    return render_template("admin.html", page="dashboard", stats=stats,
-                           recent_fb=recent_fb, csrf_token=_csrf_token())
-
-
-@app.route("/admin/feedback")
-def admin_feedback_list():
-    if not _is_admin():
-        return redirect("/admin")
-    feedback = [f for f in load_feedback() if isinstance(f, dict)][::-1]
-    return render_template("admin.html", page="feedback", feedback=feedback, csrf_token=_csrf_token())
-
-
-def _admin_api_allowed():
-    if not _is_admin():
-        return jsonify({"status": "error", "message": "未登录"}), 403
-    if not _csrf_ok():
-        return jsonify({"status": "error", "message": "CSRF 校验失败"}), 403
-    return None
-
-
-@app.route("/admin/feedback/<fid>", methods=["DELETE"])
-def admin_delete_feedback(fid):
-    denied = _admin_api_allowed()
-    if denied:
-        return denied
-    with _feedback_lock:
-        fb = load_feedback()
-        save_feedback([f for f in fb if not (isinstance(f, dict) and f.get("id") == fid)])
-    return jsonify({"status": "ok"})
-
-
-@app.route("/admin/feedback/<fid>/read", methods=["POST"])
-def admin_mark_read(fid):
-    denied = _admin_api_allowed()
-    if denied:
-        return denied
-    with _feedback_lock:
-        fb = load_feedback()
-        for f in fb:
-            if isinstance(f, dict) and f.get("id") == fid:
-                f["read"] = True
-                break
-        save_feedback(fb)
-    return jsonify({"status": "ok"})
-
-
-@app.route("/admin/logout")
-def admin_logout():
-    session.pop("admin", None)
-    session.pop("_csrf", None)
-    return redirect("/admin")
-
-
 # ── 启动 ──
 
 def bootstrap_data():
@@ -562,10 +367,6 @@ if __name__ == "__main__":
     print(f"📡 信息来源: {len(SOURCES)} 个站点")
     print(f"🌐 访问地址: http://localhost:{PORT}")
     print(f"{'='*40}\n")
-    if not _SECRET_FROM_ENV:
-        print("  ⚠️ 未设置 SECRET_KEY，本次会话密钥为随机生成，重启后需重新登录后台")
-    if not _admin_enabled():
-        print("  ⚠️ 未设置 ADMIN_PASS，管理后台已禁用（本地使用前请设置环境变量）")
 
     bootstrap_data()
     app.run(host="0.0.0.0", port=PORT, debug=False)

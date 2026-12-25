@@ -16,12 +16,7 @@ STALE_AFTER_HOURS = 14           # 距上次成功抓取超过该时长则在页
 MIN_HEALTHY_SITE_RATIO = 0.5     # 采样成功站点低于该比例时放弃写入，保留上次完好缓存
 CRAWL_DELAY_SECONDS = 5.0        # 同站连续请求间隔，遵守 robots.txt 的 Crawl-delay
 
-# ── 反馈接口限制 ──
-FEEDBACK_MAX_LENGTH = 1000
-FEEDBACK_CONTACT_MAX_LENGTH = 100
-FEEDBACK_PAGE_MAX_LENGTH = 200
-FEEDBACK_RATE_LIMIT = 5          # 每个 IP 在窗口内最多提交条数
-FEEDBACK_RATE_WINDOW_SECONDS = 600
+# ── 手动巡览限流 ──
 REFRESH_COOLDOWN_SECONDS = 30    # 两次手动刷新之间的最短间隔
 REFRESH_RATE_LIMIT = 10          # 每个 IP 每小时最多手动刷新次数
 REFRESH_RATE_WINDOW_SECONDS = 3600

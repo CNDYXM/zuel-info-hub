@@ -34,6 +34,7 @@
   --stale-border: #e4c595;
   --stale-ink: #72502a;
   --stale-accent: #a9651d;
+  --header-h: 52px;
 }
 
 [data-theme="dark"] {
@@ -76,13 +77,15 @@ body {
   position: sticky;
   top: 0;
   z-index: 100;
+  height: var(--header-h);
   box-shadow: 0 2px 12px rgba(0,0,0,0.12);
 }
 [data-theme="dark"] .header { background: #141210; }
 .header-inner {
   max-width: 1280px;
+  height: 100%;
   margin: 0 auto;
-  padding: 8px 32px;
+  padding: 0 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -187,7 +190,7 @@ body {
 
 /* ── 工具栏 ── */
 .sticky-toolbar {
-  position: sticky; top: 52px; z-index: 89;
+  position: sticky; top: var(--header-h); z-index: 89;
   background: var(--paper); padding: 10px 0 6px;
   transition: background 0.4s;
 }
@@ -453,36 +456,6 @@ body {
 [data-theme="dark"] .float-btn { background: var(--gold); color: #1c1a18; }
 .float-btn:active { transform: translateY(0); }
 
-/* ── 建言弹窗 ── */
-.fb-modal {
-  display: none; position: fixed; bottom: 74px; right: 24px; z-index: 199;
-  width: 320px; background: var(--paper-card); border-radius: 4px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-  font-family: var(--font-display);
-}
-.fb-modal.show { display: block; }
-.fb-modal-inner { padding: 20px; }
-.fb-modal h3 { font-size: 16px; margin-bottom: 12px; letter-spacing: 2px; color: var(--ink); }
-.fb-modal textarea, .fb-modal input {
-  width: 100%; padding: 8px 10px; border: 1px solid var(--paper-dark);
-  background: var(--paper); color: var(--ink);
-  font-size: 13px; font-family: var(--font-body); outline: none;
-  margin-bottom: 8px; border-radius: 2px;
-}
-.fb-modal textarea { height: 80px; resize: vertical; }
-.fb-modal textarea:focus, .fb-modal input:focus { border-color: var(--gold); }
-.fb-modal .fb-actions { display: flex; gap: 8px; margin-top: 8px; }
-.fb-modal .fb-actions button {
-  flex: 1; padding: 7px; border: none; cursor: pointer;
-  font-family: var(--font-display); letter-spacing: 1px; font-size: 13px;
-  background: var(--deep-blue); color: #fff; border-radius: 2px;
-}
-.fb-modal .fb-actions button:hover { opacity: 0.9; }
-.fb-modal .fb-actions button.cancel { background: var(--paper-dark); color: var(--ink-light); }
-.fb-status { font-size: 12px; margin-top: 6px; text-align: center; color: var(--ink-faint); }
-.fb-status.ok { color: var(--deep-blue); }
-.fb-status.err { color: var(--cinnabar); }
-
 /* ── 自定义悬浮框 ── */
 .zuel-tooltip {
   position: fixed; z-index: 9999;
@@ -604,27 +577,7 @@ body {
 <!-- 悬浮按钮组 -->
 <div class="float-group">
   <a href="{{ changelog_url }}" class="float-btn" title="更新日志">📜 新章</a>
-  {% if not static_mode %}
-  <a href="/admin" class="float-btn" title="后台管理">⚙️ 入阁</a>
-  <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
-  {% endif %}
 </div>
-
-{% if not static_mode %}
-<!-- 建言弹窗 -->
-<div class="fb-modal" id="fbModal">
-  <div class="fb-modal-inner">
-    <h3>📬 说两句</h3>
-    <textarea id="fbContent" placeholder="发现了什么问题？有什么建议？"></textarea>
-    <input id="fbContact" placeholder="联系方式（选填）">
-    <div class="fb-actions">
-      <button onclick="submitFb()">发送</button>
-      <button class="cancel" onclick="toggleFb()">取消</button>
-    </div>
-    <div class="fb-status" id="fbStatus"></div>
-  </div>
-</div>
-{% endif %}
 
 <div class="zuel-tooltip" id="zuelTooltip"></div>
 
@@ -1315,47 +1268,6 @@ function getTide(n){
     if(el) tip.classList.remove('show');
   });
 })();
-
-// ── 建言（仅动态模式） ──
-function toggleFb(){
-  if(STATIC_MODE) return;
-  var m = document.getElementById('fbModal');
-  if(!m) return;
-  m.classList.toggle('show');
-  if(m.classList.contains('show')){
-    var content = document.getElementById('fbContent');
-    if(content) content.focus();
-  }
-}
-function submitFb(){
-  if(STATIC_MODE) return;
-  var contentEl = document.getElementById('fbContent');
-  var contactEl = document.getElementById('fbContact');
-  var st = document.getElementById('fbStatus');
-  if(!contentEl || !contactEl || !st) return;
-  var c = contentEl.value.trim();
-  var ct = contactEl.value.trim();
-  if(!c){ st.textContent='写点什么吧'; st.className='fb-status err'; return; }
-  st.textContent='发送中...'; st.className='fb-status';
-  fetch(API_BASE + '/feedback', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({content:c, contact:ct, page:window.location.pathname})
-  }).then(function(r){return r.json()}).then(function(d){
-    if(d.status==='ok'){
-      st.textContent='✉️ 已收到，感谢反馈！'; st.className='fb-status ok';
-      contentEl.value='';
-      contactEl.value='';
-      setTimeout(function(){
-        var m = document.getElementById('fbModal');
-        if(m) m.classList.remove('show');
-      },2000);
-    } else {
-      st.textContent = (d && typeof d.message === 'string' && d.message) ? d.message : '发送失败';
-      st.className = 'fb-status err';
-    }
-  }).catch(function(){ st.textContent='网络异常'; st.className='fb-status err'; });
-}
 
 // ── 本地农历与节气 ──
 function initLocalCalendar(){

@@ -3,7 +3,6 @@ import time
 from datetime import timedelta
 
 import pytest
-from bs4 import BeautifulSoup
 
 from storage import atomic_write_json
 from timeutils import now_local
@@ -14,24 +13,19 @@ import app as web
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     db = tmp_path / "articles.json"
-    fb = tmp_path / "feedback.json"
     meta = tmp_path / "crawl_meta.json"
     monkeypatch.setattr(web, "DB_PATH", str(db))
-    monkeypatch.setattr(web, "FB_PATH", str(fb))
     monkeypatch.setattr(web, "META_PATH", str(meta))
-    monkeypatch.setattr(web, "ADMIN_PASS", "correct-horse-battery")
     web.app.config.update(TESTING=True)
     web._is_refreshing = False
     web._last_summary = {}
     web._last_refresh_started = 0.0
-    web._feedback_hits.clear()
     web._refresh_hits.clear()
     with web.app.test_client() as c:
         yield c
     web._is_refreshing = False
     web._last_summary = {}
     web._last_refresh_started = 0.0
-    web._feedback_hits.clear()
     web._refresh_hits.clear()
 
 
@@ -60,6 +54,27 @@ def _sample_articles():
     ]
 
 
+def test_app_version_and_no_session_secret(client):
+    assert web.APP_VERSION == "1.3.1"
+    assert web.app.secret_key is None
+    assert not hasattr(web, "ADMIN_PASS")
+    assert not hasattr(web, "FB_PATH")
+
+
+def test_removed_feedback_and_admin_features_are_gone(client):
+    assert client.get("/admin").status_code == 404
+    assert client.post("/admin", data={"pass": "anything"}).status_code == 404
+    assert client.get("/admin/dashboard").status_code == 404
+    assert client.get("/admin/feedback").status_code == 404
+    assert client.post("/api/feedback", json={"content": "不应再接收"}).status_code == 404
+    assert client.post("/admin/feedback/x/read").status_code == 404
+    assert client.delete("/admin/feedback/x").status_code == 404
+    root = client.get("/").get_data(as_text=True)
+    assert "建言" not in root and "入阁" not in root and "fbModal" not in root
+    log = client.get("/changelog").get_data(as_text=True)
+    assert "建言" not in log and "fbModal" not in log and "submitFb" not in log
+
+
 def test_api_articles_filters_stale_cache_by_date(client):
     _write_articles(articles=_sample_articles())
     _fresh_meta()
@@ -71,6 +86,11 @@ def test_api_articles_filters_stale_cache_by_date(client):
     assert d["data_status"] == "fresh"
     assert d["last_update"]
     assert {a["title"] for a in d["articles"]} == {"关于期末教学安排的通知", "法学院学术讲座预告", "无日期但刚抓到的动态"}
+    # 入库时的错误 category 被忽略，结果只由 cID 决定（含来源为法学院但 cID=1668 的跨站文章）
+    cats = {a["title"]: a["category"] for a in d["articles"]}
+    assert cats["关于期末教学安排的通知"] == "通知公告"
+    assert cats["法学院学术讲座预告"] == "讲座预告"
+    assert cats["无日期但刚抓到的动态"] == "综合新闻"
 
     d = client.get("/api/articles?category=讲座预告").get_json()
     assert [a["title"] for a in d["articles"]] == ["法学院学术讲座预告"]
@@ -82,7 +102,7 @@ def test_api_articles_filters_stale_cache_by_date(client):
     assert len(d["articles"]) == 0
 
 
-def test_api_stats_uses_only_recent_articles(client):
+def test_api_stats_uses_only_recent_articles_and_cid_categories(client):
     _write_articles(articles=_sample_articles())
     _fresh_meta()
     d = client.get("/api/stats").get_json()
@@ -114,6 +134,13 @@ def test_legacy_cache_without_meta_is_marked_stale(client):
     assert d["last_update"]
 
 
+def test_missing_cache_ignores_orphan_meta(client):
+    _fresh_meta()
+    d = client.get("/api/articles").get_json()
+    assert d["total"] == 0 and d["is_stale"] is True and d["data_status"] == "empty"
+    assert d["last_update"] is None
+
+
 def test_corrupt_cache_returns_empty_instead_of_500(client):
     with open(web.DB_PATH, "w", encoding="utf-8") as f:
         f.write("{broken")
@@ -121,13 +148,6 @@ def test_corrupt_cache_returns_empty_instead_of_500(client):
     r = client.get("/api/articles")
     assert r.status_code == 200
     assert r.get_json()["total"] == 0
-
-
-def test_missing_cache_ignores_orphan_meta(client):
-    _fresh_meta()
-    d = client.get("/api/articles").get_json()
-    assert d["total"] == 0 and d["is_stale"] is True and d["data_status"] == "empty"
-    assert d["last_update"] is None
 
 
 def test_run_scrape_success_summary(client, monkeypatch):
@@ -164,74 +184,6 @@ def test_run_scrape_failure_keeps_cache(client, monkeypatch):
     assert s["total"] == 1 and s["added"] == 0 and s["deleted"] == 0
     assert "保留" in s["error"]
     assert len(web.load_articles()) == 1
-
-
-def test_feedback_validation_and_storage(client):
-    assert client.post("/api/feedback", data="hi", content_type="text/plain").status_code == 415
-    assert client.post("/api/feedback", json={"content": "   "}).status_code == 400
-    assert client.post("/api/feedback", json={"content": ["x"]}).status_code == 400
-    assert client.post("/api/feedback", json={"content": "a" * 1001}).status_code == 400
-    assert client.post("/api/feedback", json={"content": "正常", "contact": 123}).status_code == 400
-    assert not web.load_feedback()
-
-    r = client.post("/api/feedback", json={"content": "  建议增加夜间模式记忆  ", "contact": " a@b.c ", "page": "/"})
-    assert r.status_code == 200 and r.get_json()["status"] == "ok"
-    fb = web.load_feedback()
-    assert len(fb) == 1
-    assert fb[0]["content"] == "建议增加夜间模式记忆"
-    assert fb[0]["contact"] == "a@b.c"
-    assert fb[0]["read"] is False
-    assert len(fb[0]["id"]) == 32
-
-
-def test_feedback_rate_limit(client):
-    for i in range(5):
-        assert client.post("/api/feedback", json={"content": f"第{i}条建议"}).status_code == 200
-    r = client.post("/api/feedback", json={"content": "第六条"})
-    assert r.status_code == 429
-    assert int(r.headers["Retry-After"]) >= 1
-    assert r.get_json()["status"] == "error"
-    assert len(web.load_feedback()) == 5
-
-
-def test_admin_disabled_without_password(client, monkeypatch):
-    monkeypatch.setattr(web, "ADMIN_PASS", "")
-    assert client.get("/admin").status_code == 503
-    assert client.get("/admin/dashboard").status_code == 302
-    assert client.post("/admin/feedback/x/read").status_code == 403
-    assert client.delete("/admin/feedback/x").status_code == 403
-
-
-def test_admin_login_csrf_and_feedback_actions(client):
-    atomic_write_json(web.FB_PATH, [{"id": "f1", "content": "待处理", "contact": "", "page": "/", "time": "2026.12.25 12:00", "read": False}])
-    r = client.get("/admin")
-    assert r.status_code == 200
-    soup = BeautifulSoup(r.data, "html.parser")
-    token = soup.find("input", {"name": "_csrf"})["value"]
-    assert token
-
-    assert client.post("/admin", data={"pass": "correct-horse-battery"}).status_code == 400
-    assert client.post("/admin", data={"pass": "wrong", "_csrf": token}).status_code == 401
-    r = client.post("/admin", data={"pass": "correct-horse-battery", "_csrf": token})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/dashboard")
-
-    r = client.get("/admin/dashboard")
-    assert r.status_code == 200
-    csrf = BeautifulSoup(r.data, "html.parser").find("meta", {"name": "csrf-token"})["content"]
-    assert csrf and csrf != token
-
-    assert client.post("/admin/feedback/f1/read").status_code == 403
-    assert web.load_feedback()[0]["read"] is False
-    assert client.post("/admin/feedback/f1/read", headers={"X-CSRF-Token": csrf}).status_code == 200
-    assert web.load_feedback()[0]["read"] is True
-
-    assert client.delete("/admin/feedback/f1").status_code == 403
-    assert client.delete("/admin/feedback/f1", headers={"X-CSRF-Token": "bad"}).status_code == 403
-    assert len(web.load_feedback()) == 1
-    assert client.delete("/admin/feedback/f1", headers={"X-CSRF-Token": csrf}).status_code == 200
-    assert web.load_feedback() == []
-    assert client.get("/admin/logout").status_code == 302
-    assert client.get("/admin/dashboard").status_code == 302
 
 
 def test_refresh_api_success_and_cooldown(client, monkeypatch):

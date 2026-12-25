@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATES = [ROOT / "templates" / "index.html", ROOT / "templates" / "changelog.html", ROOT / "templates" / "admin.html"]
+TEMPLATES = [ROOT / "templates" / "index.html", ROOT / "templates" / "changelog.html"]
 
 
 @pytest.mark.parametrize("path", TEMPLATES)
@@ -12,6 +12,29 @@ def test_templates_have_no_remote_runtime_dependencies_or_leaked_keys(path):
     text = path.read_text(encoding="utf-8")
     for forbidden in ("fonts.googleapis", "fonts.gstatic", "gstatic.com", "cdn.jsdelivr.net", "unpkg.com", "cn.apihz.cn", "658c5104889d7b1fd033972b12ec1285", "10017827"):
         assert forbidden not in text, f"{path.name} 仍包含外部依赖或密钥 {forbidden}"
+
+
+def test_feedback_and_admin_features_are_completely_removed():
+    assert not (ROOT / "templates" / "admin.html").exists()
+    assert not (ROOT / "data" / "feedback.json").exists()
+    for path in TEMPLATES:
+        text = path.read_text(encoding="utf-8")
+        for removed in ("建言", "入阁", "fbModal", "fb-modal", "toggleFb", "submitFb", "/api/feedback", 'href="/admin"'):
+            assert removed not in text, f"{path.name} 仍有已取消的反馈/后台残留 {removed}"
+    app_text = (ROOT / "app.py").read_text(encoding="utf-8")
+    for removed in ("api_feedback", "load_feedback", "admin_login", "admin_dashboard", "ADMIN_PASS", "FEEDBACK_MAX_LENGTH"):
+        assert removed not in app_text
+    config_text = (ROOT / "config.py").read_text(encoding="utf-8")
+    assert "FEEDBACK_" not in config_text
+
+
+def test_sticky_header_and_toolbar_share_one_height_variable():
+    text = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "--header-h: 52px;" in text
+    assert "height: var(--header-h);" in text
+    assert "top: var(--header-h);" in text
+    toolbar = text.split(".sticky-toolbar {", 1)[1].split("}", 1)[0]
+    assert "top: var(--header-h);" in toolbar
 
 
 def test_marked_vendor_is_local_and_licensed():
