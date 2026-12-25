@@ -18,7 +18,7 @@ def test_disclaimer_route_renders_complete_rigorous_statement():
     assert "<title>声明与说明 · 晓观潮</title>" in html
     for heading in ("项目性质与定位", "服务内容与信息边界", "信息来源与知识产权", "抓取与访问原则", "个人信息与隐私保护", "准确性与免责说明", "用户使用规范", "开源许可、变更与联系"):
         assert heading in html, heading
-    for key in ("非官方、非营利的个人开源项目", "不存在隶属、授权、合作或背书关系", "以来源网站原始发布为准", "不提供新闻采编", "不获取或保存任何访问凭据", "sessionStorage", "GitHub Issues", "MIT License", "v1.3.3", "江渡秋", "2026-12-26"):
+    for key in ("非官方、非营利的个人开源项目", "不存在隶属、授权、合作或背书关系", "以来源网站原始发布为准", "不提供新闻采编", "不获取或保存任何访问凭据", "sessionStorage", "GitHub Issues", "MIT License", "v1.3.4", "江渡秋", "2026-12-26"):
         assert key in html, key
     assert html.count("class=\"statement-section\"") == 8
     assert 'id="btnTheme"' in html and 'onclick="toggleTheme()"' in html and 'aria-label="切换深色或浅色模式"' in html
@@ -33,8 +33,17 @@ def test_footer_statement_entry_on_home_changelog_and_static_assets():
     footer_css = _read("static/css/changelog.css")
     disclaimer_css = _read("static/css/disclaimer.css")
     js = _read("static/js/disclaimer.js")
-    assert ".footer .footer-statement" in index_css and ".footer-divider" in index_css
-    assert ".footer-statement" in footer_css
+    # 三个页脚的链接统一字色、无下划线/虚线下划线，当前页仅加字重
+    index_footer = index_css.split(".footer a {", 1)[1].split("}", 1)[0]
+    assert "color: var(--deep-blue);" in index_footer and "text-decoration: none;" in index_footer and "border: none;" in index_footer
+    assert ".footer-divider" in index_css
+    assert ".footer a:hover" in index_css and "text-decoration: underline" not in index_css.split("/* ── Toast", 1)[0].split(".footer a:hover", 1)[1][:200]
+    assert ".footer .footer-statement" not in index_css and "footer-statement:hover" not in index_css
+    assert ".footer-statement { color: var(--deep-blue); text-decoration: none; border: none; padding: 0;" in footer_css
+    assert "border-bottom" not in footer_css.split(".footer {", 1)[1].split("/* ── 加载", 1)[0]
+    disclaimer_footer = disclaimer_css.split(".footer-links a, .footer-links span[aria-current=\"page\"] {", 1)[1].split("}", 1)[0]
+    assert "color: var(--deep-blue);" in disclaimer_footer and "text-decoration: none;" in disclaimer_footer and "border: none;" in disclaimer_footer
+    assert "border-bottom" not in disclaimer_css.split(".footer-links {", 1)[1].split(".footer-meta", 1)[0]
     for token in ("rise-in", "theme-pop", "statement-hero", "statement-section", "toc a.active", "@media print"):
         assert token in disclaimer_css, token
     assert "prefers-reduced-motion" not in disclaimer_css

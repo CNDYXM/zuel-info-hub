@@ -498,11 +498,11 @@ body {
   color: var(--ink-faint); font-family: var(--font-display);
   letter-spacing: 2px;
 }
-.footer a { color: var(--deep-blue); text-decoration: none; transition: color 0.24s var(--ease-soft), opacity 0.24s var(--ease-soft); }
+/* 页脚内所有链接（中南大官网、声明与说明）统一字色、字重与装饰，不加下划线 */
+.footer a { color: var(--deep-blue); text-decoration: none; border: none; padding: 0; transition: opacity 0.24s var(--ease-soft); }
 [data-theme="dark"] .footer a { color: var(--gold-bright); }
-.footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.footer .footer-statement { color: var(--ink-light); border-bottom: 1px dotted var(--gold); padding-bottom: 2px; }
-.footer .footer-statement:hover { color: var(--ink); text-decoration: none; border-bottom-style: solid; }
+.footer a:hover, .footer a:focus-visible { text-decoration: none; opacity: 0.76; }
+.footer a:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; border-radius: 2px; }
 .footer-divider { margin: 0 7px; color: var(--ink-faint); }
 @media (max-width: 640px) {
   .footer { padding-left: 16px; padding-right: 16px; line-height: 2; }

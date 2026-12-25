@@ -339,8 +339,9 @@ body {
   font-family: var(--font-display);
   letter-spacing: 2px;
 }
-.footer-statement { color: var(--ink-light); text-decoration: none; border-bottom: 1px dotted var(--gold); padding-bottom: 2px; transition: color 0.24s var(--ease-soft), border-color 0.24s var(--ease-soft); }
-.footer-statement:hover { color: var(--ink); border-bottom-style: solid; }
+.footer-statement { color: var(--deep-blue); text-decoration: none; border: none; padding: 0; transition: opacity 0.24s var(--ease-soft); }
+[data-theme="dark"] .footer-statement { color: var(--gold-bright); }
+.footer-statement:hover { text-decoration: none; opacity: 0.76; }
 .footer-statement:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; border-radius: 2px; }
 .footer-sep { color: var(--ink-faint); margin: 0 3px; }
 
