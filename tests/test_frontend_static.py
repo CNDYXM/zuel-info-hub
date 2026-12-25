@@ -30,6 +30,8 @@ def test_index_renders_untrusted_fields_with_dom_api_only():
     assert "onclick=\"window.open" not in text
     assert "textContent" in text and "createElement" in text and "replaceChildren" in text
     assert "getSafeUrl" in text and "endsWith('.zuel.edu.cn')" in text
+    changelog_text = (ROOT / "templates" / "changelog.html").read_text(encoding="utf-8")
+    assert "/changelog?ts=" in changelog_text and "cache: 'no-store'" in changelog_text
     assert ".cat-scroll" in text and "overflow-x: auto" in text and "min-width: 0" in text
     assert "innerHTML" not in text.split("function renderArticles", 1)[1].split("function updateActiveFilters", 1)[0]
 
