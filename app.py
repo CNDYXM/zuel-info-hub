@@ -32,7 +32,7 @@ _last_refresh_started = 0.0
 _refresh_hits = {}
 
 APP_VERSION = "1.3.1"
-APP_AUTHOR = "识舟 × 江渡秋"
+APP_AUTHOR = "江渡秋"
 
 
 # ── 数据层 ──

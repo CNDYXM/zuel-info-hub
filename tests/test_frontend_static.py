@@ -110,7 +110,7 @@ def test_mobile_overview_rail_and_a11y_are_wired():
     assert 'aria-label="搜索文章标题或来源"' in template
     assert 'aria-pressed="false"' in template and 'aria-expanded="false"' in template
     assert 'aria-label="查看更新日志"' in template and 'float-sub">更新日志' in template
-    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop"):
+    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop", "calibrateOfficialLunar", "official-table", "official-api"):
         assert token in js or token in css, token
     assert ".mobile-overview { display: none; }" in css and "display: block; position: relative; overflow: hidden;" in css
     assert ".cat-rail.show-next::after" in css and "scroll-behavior: smooth" in css and "scroll-snap-type: x proximity" in css
@@ -129,14 +129,47 @@ def test_contrast_tokens_and_motion_polish():
     assert "@keyframes theme-pop" in changelog_css
 
 
-def test_precise_solar_term_table_embedded():
+def test_official_hko_calendar_data_is_generated_and_embedded():
     js = _read("static/js/index.js")
-    m = re.search(r"var JIEQI_TABLE = '([0-9a-v]+)';", js)
-    assert m and len(m.group(1)) == 201 * 24
-    row_2026 = m.group(1)[126 * 24:127 * 24]
-    assert row_2026 == "5k4i5k5k5l5l7n7n7n8n7m7m"
-    assert "bestDiff<=2" not in js and "jieqiDates" not in js
-    assert "getJieqi(y, m, d)" in js
+    data = _read("static/js/calendar-data.js")
+    assert "Hong Kong Observatory" in data and "请勿手工修改" in data
+    starts = re.search(r'"lunarStarts": \[([^\]]+)\]', data)
+    codes = re.search(r'"lunarMonthCodes": "([0-9a-n]+)"', data)
+    terms = re.search(r'"solarTerms": "([0-9a-v]+)"', data)
+    assert starts and codes and terms
+    assert len(starts.group(1).split(",")) == len(codes.group(1)) == 2475
+    assert len(terms.group(1)) == 200 * 24
+    assert terms.group(1)[125 * 24:126 * 24] == "5k4i5k5k5l5l7n7n7n8n7m7m"  # 2026 与官方年表一致
+    assert "lunarInfo" not in js and "JIEQI_TABLE" not in js and "jieqiDates" not in js
+    assert "window.ZUEL_CALENDAR_DATA" in js and "getLunar(y, m, d)" in js and "getJieqi(y, m, d)" in js
+
+
+def test_official_lunar_api_calibration_has_validation_timeout_cache_and_fallback():
+    js = _read("static/js/index.js")
+    for token in (
+        "https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=",
+        "OFFICIAL_LUNAR_TIMEOUT_MS = 3000", "new AbortController()", "controller.abort()",
+        "credentials: 'omit'", "cache: 'no-store'", "referrerPolicy: 'no-referrer'",
+        "JSON.parse(body)", "normalizeOfficialLunar(payload)", "sessionStorage.setItem(OFFICIAL_LUNAR_CACHE_KEY",
+        "renderLunarDate(cached, 'official-api')", "renderLunarDate(getLunar(y, m, d) || '农历待考', 'official-table')",
+        "normalizeOfficialLunar({ LunarDate: cached.label })", "lunarDays.indexOf(day) !== -1",
+    ):
+        assert token in js, token
+    # 本地先同步渲染 -> 再异步校准；超时/异常分支不覆盖本地结果
+    init = js.split("function initLocalCalendar(){", 1)[1].split("function initCatRailControls", 1)[0]
+    assert init.index("renderLunarDate(getLunar") < init.index("calibrateOfficialLunar(dateKey)")
+    assert "fetch(OFFICIAL_LUNAR_API" in js and "api_key" not in js.lower()
+    template = _read("templates/index.html")
+    assert template.index("js/calendar-data.js") < template.index("js/index.js")
+
+
+def test_author_signature_is_jiang_duqiu_only():
+    import app as web
+    assert web.APP_AUTHOR == "江渡秋"
+    for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "static/js/index.js"):
+        assert "识舟" not in _read(rel), rel
+    rendered = web.app.test_client().get("/").get_data(as_text=True)
+    assert "v1.3.1 · 江渡秋" in rendered
 
 
 def test_marked_vendor_is_local_and_licensed():
@@ -160,6 +193,7 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     assert '"师生远方"' in index and "学子风采" not in index
     assert 'href="changelog.html"' in index
     assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
+    assert index.index('src="static/js/calendar-data.js"') < index.index('src="static/js/index.js"')
     assert 'class="btn-refresh"' not in index
     assert 'id="fbModal"' not in index and 'href="/admin"' not in index
     assert "staticMode: true" in changelog
@@ -167,7 +201,7 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     assert 'href="static/css/changelog.css"' in changelog and 'src="static/js/changelog.js"' in changelog
     assert 'href="index.html"' in changelog
     assert (out / ".nojekyll").is_file()
-    for rel in ("static/vendor/marked.min.js", "static/css/index.css", "static/js/index.js", "static/css/changelog.css", "static/js/changelog.js"):
+    for rel in ("static/vendor/marked.min.js", "static/css/index.css", "static/js/index.js", "static/js/calendar-data.js", "static/css/changelog.css", "static/js/changelog.js"):
         assert (out / rel).is_file(), rel
     assert not (out / "api" / "stats").exists()
     assert {p.name for p in (out / "api").iterdir()} == {"articles", "sources", "changelog"}

@@ -750,45 +750,45 @@ function formatFestivals(jq, jn, jieri) {
   return { solarExtra: solarExtra, lunarExtra: lunarExtra };
 }
 
-// ── 农历（1900-2100 查找表） ──
-var lunarInfo = [0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a4d0,0x0d150,0x0f252,0x0d520];
-var lunarMonths = ['正','二','三','四','五','六','七','八','九','十','冬','腊'];
-var lunarDays = ['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
-function lunarYearDays(y){ var s=0,m=0x8000; for(var i=0;i<12;i++){ s+=(lunarInfo[y-1900]&m)?30:29; m>>=1; } return s+lunarLeapDays(y); }
-function lunarLeapMonth(y){ var d=lunarInfo[y-1900]&0xf; return d?d:0; }
-function lunarLeapDays(y){ if(lunarLeapMonth(y)) return (lunarInfo[y-1900]&0x10000)?30:29; return 0; }
-function monthDays(y,m){ return (lunarInfo[y-1900]&(0x10000>>m))?30:29; }
-function getLunar(y,m,d){
-  if(y<1900||y>2100||m<1||m>12||d<1||d>31) return '';
-  var base=Date.UTC(1900,0,31), target=Date.UTC(y,m-1,d), check=new Date(target);
-  if(check.getUTCFullYear()!==y||check.getUTCMonth()!==m-1||check.getUTCDate()!==d) return '';
-  var offset=Math.round((target-base)/86400000);
-  if(offset<0) return '';
-  var ly=1900,daysInYear=lunarYearDays(ly);
-  while(ly<2100 && offset>=daysInYear){ offset-=daysInYear; ly++; daysInYear=lunarYearDays(ly); }
-  if(offset>=daysInYear) return '';
-  var leapM=lunarLeapMonth(ly), lm=1, ld=0, isLeap=false;
-  for(lm=1;lm<=12;lm++){
-    if(leapM&&lm===leapM+1&&!isLeap){
-      lm--; isLeap=true; ld=lunarLeapDays(ly);
-    }else{
-      ld=monthDays(ly,lm); isLeap=false;
-    }
-    if(offset<ld) break;
-    offset-=ld;
+// ── 农历与二十四节气：数据源自香港天文台官方年表，由 scripts/update_calendar.py 生成 ──
+var ZUEL_CALENDAR = window.ZUEL_CALENDAR_DATA || { coverage: [1901, 2100], lunarStarts: [], lunarMonthCodes: '', solarTerms: '' };
+var lunarMonths = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
+var lunarDays = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十'];
+var jieqiNames = ['小寒', '大寒', '立春', '雨水', '惊蛰', '春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至'];
+var CALENDAR_START_YEAR = 1901;
+var CALENDAR_END_YEAR = 2100;
+
+function getLunar(y, m, d){
+  if(!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return '';
+  if(y < CALENDAR_START_YEAR || y > CALENDAR_END_YEAR || m < 1 || m > 12 || d < 1 || d > 31) return '';
+  const target = Date.UTC(y, m - 1, d), check = new Date(target);
+  if(check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return '';
+  const starts = ZUEL_CALENDAR.lunarStarts || [], codes = ZUEL_CALENDAR.lunarMonthCodes || '';
+  if(!starts.length || codes.length !== starts.length) return '';
+  const offset = Math.round((target - Date.UTC(CALENDAR_START_YEAR, 0, 1)) / 86400000);
+  if(offset < starts[0]) return '';
+  // 二分查找不超过目标日期的最近一个月首（2475 条只需约 12 次比较）
+  let lo = 0, hi = Math.min(starts.length, codes.length) - 1;
+  while(lo < hi){
+    const mid = (lo + hi + 1) >> 1;
+    if(starts[mid] <= offset) lo = mid; else hi = mid - 1;
   }
-  return (isLeap?'闰':'')+lunarMonths[lm-1]+'月'+lunarDays[offset];
+  const dayIndex = offset - starts[lo];
+  const code = parseInt(codes.charAt(lo), 36);
+  if(!(code >= 0 && code < 24) || dayIndex < 0 || dayIndex > 29) return '';
+  const month = Math.floor(code / 2) + 1;
+  const leap = (code & 1) === 1;
+  return (leap ? '闰' : '') + lunarMonths[month - 1] + '月' + lunarDays[dayIndex];
 }
-// ── 节气（1900–2100 精确日期表：每年 24 个字符，按 order 小寒…冬至，字符为 base36 的日） ──
-var jieqiNames = ['小寒','大寒','立春','雨水','惊蛰','春分','清明','谷雨','立夏','小满','芒种','夏至','小暑','大暑','立秋','处暑','白露','秋分','寒露','霜降','立冬','小雪','大雪','冬至'];
-var JIEQI_START_YEAR = 1900;
-var JIEQI_TABLE = '6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m7m8o8o8o9o8n8n6l5k7m6l7m7m8o9o9o9o8n8n7l5k6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m6m8o8o8o9o8n8n6l5k7m6l7m7m8o9o9o9o8n8n7l5k6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m6m8o8o8o9o8n8n6l5k7m6l7m7m8o9o9o9o8n8n7l5k6l5k6l6m7n8n8n9o8m7m6k4j6l5l6m6m8n8o8n9o8n8m6l4j6l5l6m6m8o8o8o9o8n8n6l5k6m6l6m7m8o8o9o9o8n8n6l5k6l5k6l6m7n8n8n8o8m7m6k4j6l5l6l6m8n8o8n9o8n8m6l4j6l5l6m6m8o8o8o9o8n8m6l5k6m6l6m7m8o8o9o9o8n8n6l5k6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m8n8o8n9o8n7m6l4j6l5l6m6m8o8o8o9o8n8m6l5j6l6l6m7m8o8o9o9o8n8n6l5k6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m8n8o8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m7m8o8o9o9o8n8n6l5k6l5k6l6m7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m7m8o8o8o9o8n8n6l5k6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m6m8o8o8o9o8n8n6l5k6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m6m8o8o8o9o8n8n6l5k6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j6l6l6m6m8o8o8o9o8n8n6l5k6l5k5l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n8o8m7m6k4j6l5l6m6m8n8o8n9o8n8m6l4j6l5l6m6m8o8o8o9o8n8n6l5k5l5k5l6l7n7n8n8n7m7m5k4j6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m8n8o8n9o8n8m6l4j6l5l6m6m8o8o8o9o8n8n6l5k5l5k5l6l7n7n8n8n7m7m5k4j6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m8n8o8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5k5k5k5l6l7n7n8n8n7m7m5k4j6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j5k5k5l6l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j5k5k5l6l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j5k5k5l5l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8o9o8n8m6l5j5k5k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j6l5l6m6m8n8o8n9o8n8m6l5j5k4k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j6l5k6l6m7n8n8n8o8n7m6k4j6l5l6l6m8n8o8n9o8n8m6l5j5k4k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m8n8o8n9o8n8m6l4j5k4k5l5l7m7n7n8n7m7m5k4j5l5k5l6l7n7n8n8n7m7m5k4j6l5k6l6m7n8n8n8o8m7m6k4j6l5k6l6m7n8o8n9o8n7m6l4j5k4k5l5l7m7n7n8n7m7l5k4j5k5k5l6l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8o8m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l6l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j6l5k6l6m7n8n8n9o8n7m6l4j5k4k5l5l7m7n7m8n7m7l5k4i5k4k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j6l5k6l6m7n8n8n8o8n7m6l4j5k4k5k5l7m7n7m8n7m7l5k4i5k4k5l5l7m7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j6l5k6l6m7n8n8n8o8m7m6k4j5k4j5k5l7m7n7m8n7m7l5k3i5k4k5l5l7m7n7n8n7m7m5k4j5l5k5l6l7n7n8n8n7m7m5k4j6l5k6l6l7n8n8n8o8m7m6k4j5k4j5k5l6m7m7m8n7m7l5k3i5k4k5l5l7m7n7n8n7m7l5k4j5k5k5l6l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8o8m7m6k4j5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k6l6l7n8n8n8n7m7m6k4j5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j5k4j5k5l6m7m7m8n7m6l5k3i5k4k5k5l7m7n7m8n7m7l5k4i5k4k5l5l7n7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j5k4j5k5l6m7m7m7n7m6l5k3i5k4j5k5l7m7n7m8n7m7l5k4i5k4k5l5l7m7n7n8n7m7m5k4j6l5k5l6l7n7n8n8n7m7m6k4j5k4j5k5k6m7m7m7n7l6l5j3i5k4j5k5l6m7m7m8n7m7l5k3i5k4k5l5l7m7n7n8n7m7m5k4j5k5k5l6l7n7n7n8n7m7m5k4j5k4j5k5k6m7m7m7n7l6l5j3i5k4j5k5l6m7m7m8n7m7l5k3i5k4k5l5l7m7n7n8n7m7m5k4j5k5k5l5l7n7n7n8n7m7m5k4j5k4j5k5k6m7m7m7n7l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4j5k5k5l5l7n7n7n8n7m7m5k4j5k4j5k5k6m7m7m7m6l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j5k4j5k5k6m7m7m7m6l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j5k4j4k5k6m6m7m7m6l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5k5l7m7n7m8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m5k4j5k4j4k5k6m6m7m7m6l6l5j3i5k4j5k5l6m7m7m7n7m6l5k3i5k4k5k5l7m7n7m8n7m7l5k4i5k4k5l5l7m7n7n8n7m7m5k4j5k4j4k5k6m6m7m7m6l6l5j3i5k4j5k5l6m7m7m7n7m6l5k3i5k4j5k5l6m7n7m8n7m7l5k4i5k4k5l5l7m7n7n8n7m7m5k4j5k4j4k5k6m6m7m7m6l6l5j3i5k4j5k5k6m7m7m7n7l6l5k3i5k4j5k5l6m7m7m8n7m7l5k3i5k4k5l5l7m7n7n8n7m7m5k4j4j4j4k5k6m6m6m7m6l6l4j3i5k4j5k5k6m7m7m7n7l6l5j3i5k4j5k5l6m7m7m8n7m7l5k3i5k4k5l5l7m7n7n8n7m7m5k4j4j4j4k4k6m6m6m7m6l6l4j3i5k4j5k5k6m7m7m7n7l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4j4j4j4k4k6m6m6m7m6l6l4j3i5k4j5k5k6m7m7m7m6l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i4j4j4k4k6m6m6m7m6l6l4j3i5k4j5k5k6m6m7m7m6l6l5j3i5k4j5k5l6m7m7m8n7m6l5k3i5k4k5l5l7m7n7n8n7m7l5k4i5k5k5l5l7n7n7n8n7m7m';
-function getJieqi(y,m,d){
-  const idx = y - JIEQI_START_YEAR;
-  if(idx < 0 || idx >= JIEQI_TABLE.length / 24 || m < 1 || m > 12) return '';
-  const base = idx * 24 + (m - 1) * 2;
+
+function getJieqi(y, m, d){
+  if(!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return '';
+  if(y < CALENDAR_START_YEAR || y > CALENDAR_END_YEAR || m < 1 || m > 12 || d < 1 || d > 31) return '';
+  const table = ZUEL_CALENDAR.solarTerms || '';
+  if(table.length !== (CALENDAR_END_YEAR - CALENDAR_START_YEAR + 1) * 24) return '';
+  const base = (y - CALENDAR_START_YEAR) * 24 + (m - 1) * 2;
   for(let k = 0; k < 2; k++){
-    if(parseInt(JIEQI_TABLE.charAt(base + k), 36) === d) return jieqiNames[(m - 1) * 2 + k];
+    if(parseInt(table.charAt(base + k), 36) === d) return jieqiNames[(m - 1) * 2 + k];
   }
   return '';
 }
@@ -800,7 +800,6 @@ function getTide(n){
   if(n>=50) return {level:'中潮',icon:'🌊',color:'var(--tide-mid)'};
   return {level:'小潮',icon:'🌊',color:'var(--tide-low)'};
 }
-
 
 // ── 自定义悬浮框 ──
 (function(){
@@ -822,22 +821,99 @@ function getTide(n){
   });
 })();
 
-// ── 本地农历与节气 ──
+// ── 本地农历与节气（香港天文台官方年表，先同步渲染保证零等待） ──
+const OFFICIAL_LUNAR_API = 'https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=';
+const OFFICIAL_LUNAR_CACHE_KEY = 'zuel-lunar-official-v1';
+const OFFICIAL_LUNAR_TIMEOUT_MS = 3000;
+let currentLunarTerm = '';
+
+function renderLunarDate(lunarText, source){
+  const text = lunarText + (currentLunarTerm ? ' · ' + currentLunarTerm : '');
+  ['statLunar', 'moLunar'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.textContent = text;
+    el.dataset.lunarSource = source;
+    el.title = source === 'official-api'
+      ? '农历日期已由香港天文台官方 API 校准，节气依据官方年表'
+      : '农历与节气依据香港天文台官方年表';
+  });
+}
+
+// 官方接口返回繁体与传统月名：閏→闰、十一月→冬月、十二月→腊月；同时严格校验格式，拒绝错误页或异常内容
+function normalizeOfficialLunar(payload){
+  if(!payload || typeof payload !== 'object' || typeof payload.LunarDate !== 'string') return null;
+  let label = payload.LunarDate.trim();
+  if(label.charAt(0) === '閏') label = '闰' + label.slice(1);
+  if(label.indexOf('十一月') === 0) label = '冬月' + label.slice(3);
+  else if(label.indexOf('十二月') === 0) label = '腊月' + label.slice(3);
+  let leap = false;
+  if(label.charAt(0) === '闰'){ leap = true; label = label.slice(1); }
+  const months = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+  for(let i = 0; i < months.length; i++){
+    const month = months[i];
+    if(label.indexOf(month) === 0){
+      const day = label.slice(month.length);
+      if(lunarDays.indexOf(day) !== -1) return (leap ? '闰' : '') + month + day;
+    }
+  }
+  return null;
+}
+
+function readOfficialLunarCache(dateKey){
+  try{
+    const raw = sessionStorage.getItem(OFFICIAL_LUNAR_CACHE_KEY);
+    if(!raw) return null;
+    const cached = JSON.parse(raw);
+    if(!cached || cached.date !== dateKey) return null;
+    return normalizeOfficialLunar({ LunarDate: cached.label });
+  }catch(e){ return null; }
+}
+
+function cacheOfficialLunar(dateKey, label){
+  try{ sessionStorage.setItem(OFFICIAL_LUNAR_CACHE_KEY, JSON.stringify({ date: dateKey, label: label })); }catch(e){ /* 存储不可用时不影响校准 */ }
+}
+
+async function calibrateOfficialLunar(dateKey){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+  if(typeof fetch !== 'function' || typeof AbortController === 'undefined') return;
+  const controller = new AbortController();
+  const timer = setTimeout(function(){ controller.abort(); }, OFFICIAL_LUNAR_TIMEOUT_MS);
+  try{
+    const response = await fetch(OFFICIAL_LUNAR_API + encodeURIComponent(dateKey), {
+      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { Accept: 'application/json' }, signal: controller.signal
+    });
+    if(!response.ok) return;
+    const body = await response.text();
+    let payload;
+    try{ payload = JSON.parse(body); }catch(e){ return; } // HKO 对超范围日期返回 HTTP 200 的纯文本 Not Available
+    const label = normalizeOfficialLunar(payload);
+    if(!label) return;
+    cacheOfficialLunar(dateKey, label);
+    renderLunarDate(label, 'official-api');
+  }catch(e){
+    // 超时、断网、跨域失败或接口变更时静默保留官方年表算出的本地结果
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
 function initLocalCalendar(){
   const now = new Date();
   const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
-  const dateStr = y + '.' + (m < 10 ? '0' : '') + m + '.' + (d < 10 ? '0' : '') + d;
-  const lunar = getLunar(y, m, d);
-  const term = getJieqi(y, m, d);
-  const lunarText = (lunar || '农历待考') + (term ? ' · ' + term : '');
+  const pad = function(n){ return (n < 10 ? '0' : '') + n; };
+  const dateStr = y + '.' + pad(m) + '.' + pad(d);
+  const dateKey = y + '-' + pad(m) + '-' + pad(d);
+  currentLunarTerm = getJieqi(y, m, d);
   const dateEl = document.getElementById('statDate');
-  const lunarEl = document.getElementById('statLunar');
-  if(dateEl) dateEl.textContent = dateStr;
-  if(lunarEl) lunarEl.textContent = lunarText;
   const moDate = document.getElementById('moDate');
-  const moLunar = document.getElementById('moLunar');
+  if(dateEl) dateEl.textContent = dateStr;
   if(moDate) moDate.textContent = dateStr;
-  if(moLunar) moLunar.textContent = lunarText;
+  renderLunarDate(getLunar(y, m, d) || '农历待考', 'official-table');
+  const cached = readOfficialLunarCache(dateKey);
+  if(cached) renderLunarDate(cached, 'official-api');
+  else calibrateOfficialLunar(dateKey);
 }
 
 function initCatRailControls(){
