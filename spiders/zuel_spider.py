@@ -6,6 +6,7 @@
   3. 反爬绕过：stealth 脚本隐藏自动化特征 + 合理 UA
   4. 6 路并发抓取，共享一个浏览器进程，独立 context 隔离
   5. 抓取时拦截图片/媒体/字体/样式表，只保留解密与正文所需资源
+  6. 分类只按文章 URL 的 cID 查 cid_table.py，不使用标题关键词
   （适用于 ZUEL 新平台的 JS 加密反爬站点；结果以结构化报告返回并带健康度保护）
 """
 
@@ -19,9 +20,8 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 
+from cid_table import CID_CATEGORY_MAP
 from config import (
-    CLASSIFY_RULES,
-    SITE_CAT_MAP,
     MIN_HEALTHY_SITE_RATIO,
     CRAWL_DELAY_SECONDS,
     RECENT_DAYS,
@@ -185,20 +185,19 @@ def clean_title(title):
     return title
 
 
-def classify(title, url="", source=""):
-    """自动分类：site_cat_map 优先 → 关键词匹配"""
-    if url and source:
-        m = re.search(r"/c(\d+)a?\d*/", url)
-        if m:
-            cid = m.group(1)
-            sm = SITE_CAT_MAP.get(source, {})
-            if cid in sm:
-                return sm[cid]
-    for cat, keywords in CLASSIFY_RULES:
-        for kw in keywords:
-            if kw in title:
-                return cat
-    return None
+CID_PATTERN = re.compile(r"/c(\d+)a\d+/", re.I)
+
+
+def extract_cid(url):
+    """从官网文章 URL 的 /c{cID}a{aID}/ 中提取全局栏目编号。"""
+    m = CID_PATTERN.search(url or "")
+    return m.group(1) if m else None
+
+
+def classify_by_cid(url):
+    """只按 URL 中的 cID 查表分类；没有 cID 或未收录的栏目返回 None（调用方归入其他资讯）。"""
+    cid = extract_cid(url)
+    return CID_CATEGORY_MAP.get(cid) if cid else None
 
 
 def bs_extract_links(soup, base_url, src_name, src_cat):
@@ -225,7 +224,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
                 "url": href,
                 "date": dt,
                 "source": src_name,
-                "category": classify(title, href, src_name) or "其他资讯",
+                "category": classify_by_cid(href) or "其他资讯",
             })
             if len(links) >= 30:
                 break
@@ -249,7 +248,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
                 "url": href,
                 "date": dt,
                 "source": src_name,
-                "category": classify(title, href, src_name) or "其他资讯",
+                "category": classify_by_cid(href) or "其他资讯",
             })
             if len(links) >= 30:
                 break
@@ -479,7 +478,7 @@ def _merge_articles(site_results, old_articles, now):
                 a["first_seen"] = now_iso
             elif not _is_recent(a, now):
                 continue
-            a["category"] = classify(a.get("title", ""), a["url"], a.get("source", "")) or "其他资讯"
+            a["category"] = classify_by_cid(a["url"]) or "其他资讯"
             merged[a["url"]] = a
 
     # 旧缓存：新抓同 URL 优先；有效日期按近 N 个自然日过滤，旧“近日”必须有窗口内 first_seen
@@ -493,9 +492,8 @@ def _merge_articles(site_results, old_articles, now):
         title = a.get("title", "")
         if not title or not is_article(url, title):
             continue
-        c = classify(title, url, a.get("source", ""))
-        if c:
-            a["category"] = c
+        # 旧缓存也一律按 cID 重算：修改表格后无需清缓存，旧的标题关键词分类会被覆盖
+        a["category"] = classify_by_cid(url) or "其他资讯"
         merged[url] = a
 
     # 同标题只留日期最新的一条；同日保留先出现的（新抓优先于旧缓存）

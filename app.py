@@ -18,7 +18,7 @@ from config import (
     FEEDBACK_RATE_LIMIT, FEEDBACK_RATE_WINDOW_SECONDS,
     REFRESH_COOLDOWN_SECONDS, REFRESH_RATE_LIMIT, REFRESH_RATE_WINDOW_SECONDS,
 )
-from spiders.zuel_spider import run_spider
+from spiders.zuel_spider import classify_by_cid, run_spider
 from storage import atomic_write_json, read_json
 from timeutils import TZ, filter_recent_articles, now_local, parse_first_seen
 
@@ -58,13 +58,22 @@ APP_TAGLINE = "钟声渡晓南 · 七日一巡来"
 # ── 数据层 ──
 
 def load_articles():
-    """从 JSON 文件加载原始文章缓存；损坏时按空缓存处理，等待下次成功抓取覆盖。"""
+    """加载文章并始终按 URL 的 cID 查表重算分类；损坏缓存按空处理。"""
     try:
         data = read_json(DB_PATH, [])
     except (OSError, ValueError) as e:
         print(f"读取文章缓存失败: {e}")
         return []
-    return data if isinstance(data, list) else []
+    if not isinstance(data, list):
+        return []
+    normalized = []
+    for a in data:
+        if not isinstance(a, dict):
+            continue
+        b = dict(a)
+        b["category"] = classify_by_cid(b.get("url")) or "其他资讯"
+        normalized.append(b)
+    return normalized
 
 
 def save_articles(articles):

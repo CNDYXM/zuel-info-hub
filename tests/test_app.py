@@ -45,17 +45,18 @@ def _fresh_meta(dt=None):
 
 def _sample_articles():
     today = now_local().date()
+    # 故意把入库 category 写成错误值：读取时必须只按 URL 的 cID 重新判定
     return [
-        {"title": "关于期末教学安排的通知", "url": "https://jwc.zuel.edu.cn/a", "date": (today - timedelta(days=1)).isoformat(),
-         "source": "教务部", "category": "通知公告"},
-        {"title": "法学院学术讲座预告", "url": "https://law.zuel.edu.cn/b", "date": today.isoformat(),
+        {"title": "关于期末教学安排的通知", "url": "https://jwc.zuel.edu.cn/2026/1225/c18411a1001/page.htm",
+         "date": (today - timedelta(days=1)).isoformat(), "source": "教务部", "category": "教科动态"},
+        {"title": "法学院学术讲座预告", "url": "https://law.zuel.edu.cn/2026/1225/c16305a1002/page.htm",
+         "date": today.isoformat(), "source": "法学院", "category": "就业招聘"},
+        {"title": "十几天前的旧通知", "url": "https://jwc.zuel.edu.cn/2026/1201/c18411a1003/page.htm",
+         "date": (today - timedelta(days=10)).isoformat(), "source": "教务部", "category": "其他资讯"},
+        {"title": "无日期但刚抓到的动态", "url": "https://law.zuel.edu.cn/2026/1225/c1668a1004/page.htm", "date": "近日",
+         "first_seen": now_local().isoformat(timespec="seconds"), "source": "法学院", "category": "党建工作"},
+        {"title": "无日期且来历不明的旧动态", "url": "https://law.zuel.edu.cn/2026/1225/c1668a1005/page.htm", "date": "近日",
          "source": "法学院", "category": "讲座预告"},
-        {"title": "十几天前的旧通知", "url": "https://jwc.zuel.edu.cn/old", "date": (today - timedelta(days=10)).isoformat(),
-         "source": "教务部", "category": "通知公告"},
-        {"title": "无日期但刚抓到的动态", "url": "https://law.zuel.edu.cn/c", "date": "近日",
-         "first_seen": now_local().isoformat(timespec="seconds"), "source": "法学院", "category": "综合新闻"},
-        {"title": "无日期且来历不明的旧动态", "url": "https://law.zuel.edu.cn/d", "date": "近日",
-         "source": "法学院", "category": "综合新闻"},
     ]
 
 
