@@ -55,7 +55,7 @@
 2. 也可在仓库 **Actions** 页选择 `巡览并发布到 GitHub Pages` → **Run workflow** 手动触发（`workflow_dispatch`）。
 3. 工作流唯一维护在 [.github/workflows/pages.yml](.github/workflows/pages.yml)；若在其他仓库重新启用，推送 `.github/workflows/` 需要凭据具备 `workflow` scope（`gh auth refresh -h github.com -s workflow`），并在 **Settings → Pages → Build and deployment** 使用 **GitHub Actions** 作为 Source。
 
-每次工作流都会：运行自动化测试 → 安装 Chromium → 运行 `scripts/crawl.py` 抓取并写回近期文章 → 运行 `scripts/build_static.py` 生成 `dist/` → 上传并部署到 Pages。抓取健康站点低于 50% 时任务失败，不会用残缺数据覆盖线上版本。页面中的 `api/articles` 等是每次部署时的最新构建快照，随定时任务更新。
+每次工作流都会：运行自动化测试 → 安装 Chromium → 运行 `scripts/crawl.py` 抓取并写回近期文章 → 运行 `scripts/build_static.py` 生成 `dist/` → 上传并部署到 Pages。抓取健康站点低于 50% 时任务失败，不会用残缺数据覆盖线上版本。页面中的 `api/articles` 等是每次部署时的最新构建快照，随定时任务更新。工作流 runner 固定为 `ubuntu-24.04`，与精确锁定的 Playwright 1.60.0 匹配（GitHub 的 `ubuntu-latest` 已切到 26.04，Playwright 1.60.0 暂不支持）。
 
 静态模式支持浏览、筛选、搜索、概览、农历、更新日志与“新章”入口；不提供在线“巡览”按钮（由云端定时任务或手动重跑工作流更新）。
 
