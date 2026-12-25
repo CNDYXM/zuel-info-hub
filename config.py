@@ -47,22 +47,25 @@ SOURCES = [
     {"name": "心理咨询中心", "category": "通知公告", "url": "https://xlzx.zuel.edu.cn"},
 ]
 
-# 九大分类的唯一元数据源：后端校验、前端图标/标签样式、移动端概览配色都从这里注入。
+# 七个正式频道的唯一元数据源：后端校验、前端图标/标签样式/提示、移动端概览配色都从这里注入。
+# 只有实际抓到文章时才在前端显示对应入口（“就业实习”当前无近期文章，会自动隐藏）。
 CATEGORIES = (
-    "综合新闻", "通知公告", "教科动态", "讲座预告", "师生远方",
-    "党建工作", "规章制度", "就业招聘", "其他资讯",
+    "综合新闻", "通知公告", "教学科研", "讲座预告", "师生远方", "党建群团", "就业实习",
 )
 CATEGORY_META = {
     "综合新闻": {"icon": "🏛️", "tag_class": "tag-news", "tone": "news"},
     "通知公告": {"icon": "📋", "tag_class": "tag-notice", "tone": "notice"},
-    "教科动态": {"icon": "📖", "tag_class": "tag-notice", "tone": "edu"},
+    "教学科研": {"icon": "📖", "tag_class": "tag-notice", "tone": "edu"},
     "讲座预告": {"icon": "🎤", "tag_class": "tag-lecture", "tone": "lecture"},
-    "师生远方": {"icon": "👤", "tag_class": "tag-news", "tone": "people"},
-    "党建工作": {"icon": "🚩", "tag_class": "tag-lecture", "tone": "party"},
-    "规章制度": {"icon": "📜", "tag_class": "tag-other", "tone": "rule"},
-    "就业招聘": {"icon": "💼", "tag_class": "tag-job", "tone": "job"},
-    "其他资讯": {"icon": "📄", "tag_class": "tag-other", "tone": "other"},
+    "师生远方": {"icon": "👤", "tag_class": "tag-news", "tone": "people", "hint": "学工团学、校园活动与师生风采"},
+    "党建群团": {"icon": "🚩", "tag_class": "tag-lecture", "tone": "party"},
+    "就业实习": {"icon": "💼", "tag_class": "tag-job", "tone": "job"},
 }
 assert tuple(CATEGORY_META) == CATEGORIES
+
+# 未知或无 cID 的文章仅作技术兜底，不是正式频道，前端只在确有此类文章时才显示。
+FALLBACK_CATEGORY = "其他资讯"
+# 静态介绍、下载、制度文件等明确不收录的栏目；只在 cid_table.py 内部标记，不进入 API/界面。
+EXCLUDED_CATEGORY = "不收录"
 
 # 文章分类只看 URL 中的栏目 cID，完整对照表统一维护在 cid_table.py。

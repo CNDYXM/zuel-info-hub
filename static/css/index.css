@@ -37,7 +37,6 @@
   --chart-lecture: #d09a4f;
   --chart-people: #8b78b3;
   --chart-party: #c35f51;
-  --chart-rule: #9c8a70;
   --chart-job: #b96b7c;
   --chart-other: #8f8b84;
   --tide-low: #746b60;
@@ -73,7 +72,6 @@
   --chart-lecture: #e5b665;
   --chart-people: #ad99d6;
   --chart-party: #e07f70;
-  --chart-rule: #c2ad90;
   --chart-job: #db8c9e;
   --chart-other: #aaa49b;
   --tide-low: #9a9186;
@@ -633,11 +631,10 @@ body {
   .mo-tone-lecture { --tone: var(--chart-lecture); }
   .mo-tone-people { --tone: var(--chart-people); }
   .mo-tone-party { --tone: var(--chart-party); }
-  .mo-tone-rule { --tone: var(--chart-rule); }
   .mo-tone-job { --tone: var(--chart-job); }
   .mo-tone-other { --tone: var(--chart-other); }
   .mo-seg.mo-tone-news, .mo-seg.mo-tone-notice, .mo-seg.mo-tone-edu, .mo-seg.mo-tone-lecture, .mo-seg.mo-tone-people,
-  .mo-seg.mo-tone-party, .mo-seg.mo-tone-rule, .mo-seg.mo-tone-job, .mo-seg.mo-tone-other { background: var(--tone); }
+  .mo-seg.mo-tone-party, .mo-seg.mo-tone-job, .mo-seg.mo-tone-other { background: var(--tone); }
   .mo-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; position: relative; z-index: 1; }
   .mo-chip {
     display: inline-flex; align-items: center; gap: 4px;

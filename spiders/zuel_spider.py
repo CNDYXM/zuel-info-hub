@@ -20,8 +20,9 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 
-from cid_table import CID_CATEGORY_MAP
+from cid_table import CID_CATEGORY_MAP, CID_EXCLUDED_SET
 from config import (
+    FALLBACK_CATEGORY,
     MIN_HEALTHY_SITE_RATIO,
     CRAWL_DELAY_SECONDS,
     RECENT_DAYS,
@@ -209,10 +210,18 @@ def extract_cid(url):
     return m.group(1) if m else None
 
 
-def classify_by_cid(url):
-    """只按 URL 中的 cID 查表分类；没有 cID 或未收录的栏目返回 None（调用方归入其他资讯）。"""
+def is_excluded_url(url):
+    """cID 已登记但明确标记为“不收录”（静态介绍、下载、制度文件等）时返回 True。"""
     cid = extract_cid(url)
-    return CID_CATEGORY_MAP.get(cid) if cid else None
+    return bool(cid and cid in CID_EXCLUDED_SET)
+
+
+def classify_by_cid(url):
+    """只按 URL 中的 cID 查表分类；不收录、未知 cID 或无 cID 返回 None。调用方须先用 is_excluded_url 过滤。"""
+    cid = extract_cid(url)
+    if not cid or cid in CID_EXCLUDED_SET:
+        return None
+    return CID_CATEGORY_MAP.get(cid)
 
 
 def bs_extract_links(soup, base_url, src_name, src_cat):
@@ -227,7 +236,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
             href = norm_url(a.get("href", ""), base_url)
             # 优先取 title 属性（含完整标题），兜底用可见文本
             title = a.get("title") or a.get_text(strip=True)
-            if not href or not title or len(title) < 5 or href in seen:
+            if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href):
                 continue
             if not is_article(href, title) or not is_recent_url(href):
                 continue
@@ -239,7 +248,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
                 "url": href,
                 "date": dt,
                 "source": src_name,
-                "category": classify_by_cid(href) or "其他资讯",
+                "category": classify_by_cid(href) or FALLBACK_CATEGORY,
             })
             if len(links) >= 30:
                 break
@@ -251,7 +260,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
         for a in soup.find_all("a", href=True):
             href = norm_url(a.get("href", ""), base_url)
             title = a.get("title") or a.get_text(strip=True)
-            if not href or not title or len(title) < 5 or href in seen:
+            if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href):
                 continue
             if not is_article(href, title) or not is_recent_url(href):
                 continue
@@ -263,7 +272,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
                 "url": href,
                 "date": dt,
                 "source": src_name,
-                "category": classify_by_cid(href) or "其他资讯",
+                "category": classify_by_cid(href) or FALLBACK_CATEGORY,
             })
             if len(links) >= 30:
                 break
@@ -485,7 +494,7 @@ def _merge_articles(site_results, old_articles, now):
     # 新抓条目：有效日期保留原字段；无日期/“近日”补 first_seen；过旧日期丢弃
     for result in site_results:
         for raw in result.get("articles", []):
-            if not raw.get("url"):
+            if not raw.get("url") or is_excluded_url(raw["url"]):
                 continue
             a = dict(raw)
             a["title"] = truncate_title(a.get("title", ""))
@@ -494,13 +503,13 @@ def _merge_articles(site_results, old_articles, now):
                 a["first_seen"] = now_iso
             elif not _is_recent(a, now):
                 continue
-            a["category"] = classify_by_cid(a["url"]) or "其他资讯"
+            a["category"] = classify_by_cid(a["url"]) or FALLBACK_CATEGORY
             merged[a["url"]] = a
 
     # 旧缓存：新抓同 URL 优先；有效日期按近 N 个自然日过滤，旧“近日”必须有窗口内 first_seen
     for raw in old_articles:
         url = raw.get("url")
-        if not url or url in merged:
+        if not url or url in merged or is_excluded_url(url):
             continue
         a = dict(raw)
         if not _is_recent(a, now):
@@ -510,7 +519,7 @@ def _merge_articles(site_results, old_articles, now):
         if not title or not is_article(url, title):
             continue
         # 旧缓存也一律按 cID 重算：修改表格后无需清缓存，旧的标题关键词分类会被覆盖
-        a["category"] = classify_by_cid(url) or "其他资讯"
+        a["category"] = classify_by_cid(url) or FALLBACK_CATEGORY
         merged[url] = a
 
     # 同标题只留日期最新的一条；同日保留先出现的（新抓优先于旧缓存）

@@ -110,12 +110,14 @@ def test_mobile_overview_rail_and_a11y_are_wired():
     assert 'aria-label="搜索文章标题或来源"' in template
     assert 'aria-pressed="false"' in template and 'aria-expanded="false"' in template
     assert 'aria-label="查看更新日志"' in template and 'float-sub">更新日志' in template
-    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop", "calibrateOfficialLunar", "official-table", "official-api"):
+    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop", "calibrateOfficialLunar", "official-table", "official-api", "getCategoryHint", "chip.title = hint", "btn.title = hint", "' · ' + hint"):
         assert token in js or token in css, token
     assert ".mobile-overview { display: none; }" in css and "display: block; position: relative; overflow: hidden;" in css
     assert ".cat-rail.show-next::after" in css and "scroll-behavior: smooth" in css and "scroll-snap-type: x proximity" in css
     # 用户要求保留并强化动效：不得用 prefers-reduced-motion 关掉动画
     assert "prefers-reduced-motion" not in css
+    # 已退场的规章制度配色不再残留
+    assert "--chart-rule" not in css and ".mo-tone-rule" not in css
 
 
 def test_contrast_tokens_and_motion_polish():
@@ -169,7 +171,7 @@ def test_author_signature_is_jiang_duqiu_only():
     for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "static/js/index.js"):
         assert "识舟" not in _read(rel), rel
     rendered = web.app.test_client().get("/").get_data(as_text=True)
-    assert "v1.3.1 · 江渡秋" in rendered
+    assert "v1.3.2 · 江渡秋" in rendered
 
 
 def test_marked_vendor_is_local_and_licensed():
@@ -190,7 +192,12 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     index = (out / "index.html").read_text(encoding="utf-8")
     changelog = (out / "changelog.html").read_text(encoding="utf-8")
     assert "staticMode: true" in index and 'apiBase: "api"' in index
-    assert '"师生远方"' in index and "学子风采" not in index
+    for channel in ("综合新闻", "通知公告", "教学科研", "讲座预告", "师生远方", "党建群团", "就业实习"):
+        assert f'"{channel}": {{' in index, channel
+    for retired in ("教科动态", "党建工作", "就业招聘", "规章制度", '"其他资讯": {'):
+        assert retired not in index, retired
+    assert "学工团学、校园活动与师生风采" in index and "学子风采" not in index
+    assert "v1.3.2 · 江渡秋" in index
     assert 'href="changelog.html"' in index
     assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
     assert index.index('src="static/js/calendar-data.js"') < index.index('src="static/js/index.js"')

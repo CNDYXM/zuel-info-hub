@@ -56,6 +56,7 @@ function getCategoryMeta(cat){
   return CATEGORY_META[cat] || { icon: '📄', tag_class: 'tag-other', tone: 'other' };
 }
 function getCategoryIcon(cat){ return getCategoryMeta(cat).icon; }
+function getCategoryHint(cat){ return getCategoryMeta(cat).hint || ''; }
 function getTagClass(cat){ return getCategoryMeta(cat).tag_class || 'tag-other'; }
 function getCategoryTone(cat){
   const tone = getCategoryMeta(cat).tone;
@@ -315,6 +316,8 @@ function renderMobileOverview(total, counts, cats, tide){
       chip.className = 'mo-chip' + (active ? ' active' : '');
       chip.dataset.category = cat;
       chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const hint = getCategoryHint(cat);
+      if(hint){ chip.title = hint; chip.setAttribute('aria-label', cat + '：' + hint + '，' + counts[cat] + ' 篇'); }
       chip.style.setProperty('--chip-delay', (Math.min(index, 8) * 38) + 'ms');
       const dot = document.createElement('span');
       dot.className = 'mo-chip-dot mo-tone-' + getCategoryTone(cat);
@@ -379,6 +382,8 @@ function renderStats(){
       btn.className = 'cat-pill' + (active ? ' active' : '');
       btn.dataset.category = cat;
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const hint = getCategoryHint(cat);
+      if(hint){ btn.title = hint; btn.setAttribute('aria-label', cat + '：' + hint + '，' + counts[cat] + ' 篇'); }
       btn.textContent = getCategoryIcon(cat) + ' ' + cat + ' ';
       const cnt = document.createElement('span');
       cnt.className = 'count';
@@ -526,7 +531,9 @@ function updateActiveFilters(){
   if(!wrap || !ca || !cs) return;
   let show = false;
   if(currentCategory){
-    ca.textContent = getCategoryIcon(currentCategory) + ' ' + currentCategory;
+    const hint = getCategoryHint(currentCategory);
+    ca.textContent = getCategoryIcon(currentCategory) + ' ' + currentCategory + (hint ? ' · ' + hint : '');
+    ca.title = hint;
     ca.style.display = 'inline-block';
     show = true;
   }else{

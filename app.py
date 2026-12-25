@@ -9,10 +9,10 @@ from datetime import datetime
 from flask import Flask, jsonify, render_template, request, has_request_context
 
 from config import (
-    PORT, SOURCES, CATEGORY_META, RECENT_DAYS, STALE_AFTER_HOURS,
+    PORT, SOURCES, CATEGORY_META, FALLBACK_CATEGORY, RECENT_DAYS, STALE_AFTER_HOURS,
     REFRESH_COOLDOWN_SECONDS, REFRESH_RATE_LIMIT, REFRESH_RATE_WINDOW_SECONDS,
 )
-from spiders.zuel_spider import classify_by_cid, run_spider, truncate_title
+from spiders.zuel_spider import classify_by_cid, is_excluded_url, run_spider, truncate_title
 from storage import read_json
 from timeutils import TZ, filter_recent_articles, now_local, parse_first_seen
 
@@ -31,7 +31,7 @@ _last_summary = {}
 _last_refresh_started = 0.0
 _refresh_hits = {}
 
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 APP_AUTHOR = "江渡秋"
 
 
@@ -48,10 +48,10 @@ def load_articles():
         return []
     normalized = []
     for a in data:
-        if not isinstance(a, dict):
+        if not isinstance(a, dict) or is_excluded_url(a.get("url")):
             continue
         b = dict(a)
-        b["category"] = classify_by_cid(b.get("url")) or "其他资讯"
+        b["category"] = classify_by_cid(b.get("url")) or FALLBACK_CATEGORY
         if "title" in b:
             b["title"] = truncate_title(b["title"])
         normalized.append(b)

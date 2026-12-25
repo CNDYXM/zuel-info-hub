@@ -55,7 +55,7 @@ def _sample_articles():
 
 
 def test_app_version_and_no_session_secret(client):
-    assert web.APP_VERSION == "1.3.1"
+    assert web.APP_VERSION == "1.3.2"
     assert web.app.secret_key is None
     assert not hasattr(web, "ADMIN_PASS")
     assert not hasattr(web, "FB_PATH")
@@ -101,6 +101,29 @@ def test_api_articles_filters_stale_cache_by_date(client):
     assert len(d["articles"]) == 1
     d = client.get("/api/articles?search=LAW.ZUEL").get_json()
     assert len(d["articles"]) == 0
+
+
+def test_excluded_columns_never_enter_api_while_unknown_cid_keeps_fallback(client):
+    today = now_local().date().isoformat()
+    articles = [
+        {"title": "关于本科生课堂教学改革研讨会的通知", "url": "https://xwcb.zuel.edu.cn/2026/1225/c19080a1001/page.htm",
+         "date": today, "source": "新闻与文化传播学院", "category": "教科动态"},
+        {"title": "关于发布全新规章制度文件的公告", "url": "https://jwc.zuel.edu.cn/2026/1225/c5737a1002/page.htm",
+         "date": today, "source": "教务部", "category": "规章制度"},
+        {"title": "来自一个尚未登记的新栏目动态", "url": "https://law.zuel.edu.cn/2026/1225/c99999a1003/page.htm",
+         "date": today, "source": "法学院", "category": "旧分类"},
+    ]
+    _write_articles(articles=articles)
+    _fresh_meta()
+    d = client.get("/api/articles").get_json()
+    cats = {a["title"]: a["category"] for a in d["articles"]}
+    assert d["total"] == d["cached_total"] == 2
+    assert cats == {"关于本科生课堂教学改革研讨会的通知": "教学科研", "来自一个尚未登记的新栏目动态": "其他资讯"}
+    assert "规章制度" not in cats.values()
+    assert [a["title"] for a in client.get("/api/articles?category=教学科研").get_json()["articles"]] == ["关于本科生课堂教学改革研讨会的通知"]
+    assert [a["title"] for a in client.get("/api/articles?category=其他资讯").get_json()["articles"]] == ["来自一个尚未登记的新栏目动态"]
+    assert client.get("/api/articles?category=规章制度").get_json()["total"] == 0
+    assert client.get("/api/articles?category=教科动态").get_json()["total"] == 0
 
 
 def test_api_defensively_caps_overlong_cached_title(client):
