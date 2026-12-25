@@ -1,0 +1,71 @@
+name: 巡览并发布到 GitHub Pages
+
+on:
+  schedule:
+    # GitHub cron 使用 UTC：00:00 / 04:00 / 12:00 = 北京时间 08:00 / 12:00 / 20:00
+    - cron: '0 0,4,12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Shanghai
+      PYTHONUTF8: '1'
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: 安装 Python 依赖
+        run: pip install -r requirements.txt
+
+      - name: 运行自动化测试
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+
+      - name: 安装 Chromium 与系统库
+        run: python -m playwright install --with-deps chromium
+
+      - name: 定时巡览并写入近期文章
+        run: python scripts/crawl.py
+
+      - name: 导出静态站点
+        run: python scripts/build_static.py
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 上传 Pages 产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 发布到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
