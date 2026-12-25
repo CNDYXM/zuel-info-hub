@@ -8,6 +8,8 @@
   --gold: #8a672a;
   --gold-bright: #c4a35a;
   --gold-ghost: rgba(138,103,42,0.10);
+  --footer-link: #7d5a20;
+  --footer-link-hover: #6f501b;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -28,6 +30,8 @@
   --gold: #c4a35a;
   --gold-bright: #d4b96a;
   --gold-ghost: rgba(196,163,90,0.15);
+  --footer-link: #d4b96a;
+  --footer-link-hover: #ecd28f;
   --cinnabar: #d4583a;
   --deep-blue: #5a8fbf;
 }
@@ -339,9 +343,9 @@ body {
   font-family: var(--font-display);
   letter-spacing: 2px;
 }
-.footer-statement { color: var(--deep-blue); text-decoration: none; border: none; padding: 0; transition: opacity 0.24s var(--ease-soft); }
-[data-theme="dark"] .footer-statement { color: var(--gold-bright); }
-.footer-statement:hover { text-decoration: none; opacity: 0.76; }
+/* 可点击的“声明与说明”使用金色，与首页页脚链接一致；无下划线 */
+.footer-statement { color: var(--footer-link); text-decoration: none; border: none; padding: 0; transition: color 0.24s var(--ease-soft); }
+.footer-statement:hover { color: var(--footer-link-hover); text-decoration: none; }
 .footer-statement:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; border-radius: 2px; }
 .footer-sep { color: var(--ink-faint); margin: 0 3px; }
 

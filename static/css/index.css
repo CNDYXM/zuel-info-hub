@@ -13,6 +13,8 @@
   --gold: #8a672a;
   --gold-bright: #c4a35a;
   --gold-ghost: rgba(138,103,42,0.10);
+  --footer-link: #7d5a20;
+  --footer-link-hover: #6f501b;
   --cinnabar: #8b2500;
   --deep-blue: #1e3a5f;
   --border: transparent;
@@ -56,6 +58,8 @@
   --gold: #c4a35a;
   --gold-bright: #d4b96a;
   --gold-ghost: rgba(196,163,90,0.15);
+  --footer-link: #d4b96a;
+  --footer-link-hover: #ecd28f;
   --cinnabar: #d4583a;
   --deep-blue: #5a8fbf;
   --border: transparent;
@@ -498,10 +502,9 @@ body {
   color: var(--ink-faint); font-family: var(--font-display);
   letter-spacing: 2px;
 }
-/* 页脚内所有链接（中南大官网、声明与说明）统一字色、字重与装饰，不加下划线 */
-.footer a { color: var(--deep-blue); text-decoration: none; border: none; padding: 0; transition: opacity 0.24s var(--ease-soft); }
-[data-theme="dark"] .footer a { color: var(--gold-bright); }
-.footer a:hover, .footer a:focus-visible { text-decoration: none; opacity: 0.76; }
+/* 页脚可点击链接（中南大官网、声明与说明）统一金色、正常字重、无下划线；非链接文字保持墨灰 */
+.footer a { color: var(--footer-link); text-decoration: none; border: none; padding: 0; transition: color 0.24s var(--ease-soft); }
+.footer a:hover, .footer a:focus-visible { color: var(--footer-link-hover); text-decoration: none; }
 .footer a:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; border-radius: 2px; }
 .footer-divider { margin: 0 7px; color: var(--ink-faint); }
 @media (max-width: 640px) {
