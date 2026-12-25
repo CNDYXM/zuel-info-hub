@@ -9,11 +9,11 @@ from datetime import datetime
 from flask import Flask, jsonify, render_template, request, has_request_context
 
 from config import (
-    PORT, SOURCES, CATEGORY_NAMES, RECENT_DAYS, STALE_AFTER_HOURS,
+    PORT, SOURCES, CATEGORY_META, RECENT_DAYS, STALE_AFTER_HOURS,
     REFRESH_COOLDOWN_SECONDS, REFRESH_RATE_LIMIT, REFRESH_RATE_WINDOW_SECONDS,
 )
-from spiders.zuel_spider import classify_by_cid, run_spider
-from storage import atomic_write_json, read_json
+from spiders.zuel_spider import classify_by_cid, run_spider, truncate_title
+from storage import read_json
 from timeutils import TZ, filter_recent_articles, now_local, parse_first_seen
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -33,8 +33,6 @@ _refresh_hits = {}
 
 APP_VERSION = "1.3.1"
 APP_AUTHOR = "识舟 × 江渡秋"
-APP_NAME = "晓观潮"
-APP_TAGLINE = "钟声渡晓南 · 七日一巡来"
 
 
 # ── 数据层 ──
@@ -54,13 +52,10 @@ def load_articles():
             continue
         b = dict(a)
         b["category"] = classify_by_cid(b.get("url")) or "其他资讯"
+        if "title" in b:
+            b["title"] = truncate_title(b["title"])
         normalized.append(b)
     return normalized
-
-
-def save_articles(articles):
-    """原子保存文章数据。"""
-    atomic_write_json(DB_PATH, articles)
 
 
 def _load_meta():
@@ -87,7 +82,7 @@ def get_last_update():
     return dt.strftime("%Y-%m-%d %H:%M") if dt else None
 
 
-def _data_flags(now=None):
+def get_data_flags(now=None):
     now = now or now_local()
     if not os.path.exists(DB_PATH):
         return {"last_update": None, "age_hours": None, "is_stale": True, "data_status": "empty"}
@@ -150,10 +145,10 @@ def _refresh_worker():
         s = run_scrape()
         _last_summary = s or {"ok": False, "error": "爬虫未返回结果"}
     except Exception as e:
-        print(f"刷新异常: {e}")
+        print(f"刷新异常（服务端日志）: {type(e).__name__}: {e}")
         _last_summary = {
             "ok": False, "wrote": False, "added": 0, "deleted": 0,
-            "total": len(load_articles()), "error": f"刷新异常: {e}",
+            "total": len(load_articles()), "error": "巡览过程出现异常，已保留上次缓存，请稍后重试",
         }
     finally:
         with _refresh_lock:
@@ -223,12 +218,12 @@ def _security_headers(resp):
 @app.route("/")
 def index():
     return render_template("index.html",
-                           categories=CATEGORY_NAMES,
                            version=APP_VERSION,
                            author=APP_AUTHOR,
-                           now=now_local().strftime("%Y-%m-%d %H:%M"),
+                           category_meta=CATEGORY_META,
                            static_mode=False,
                            api_base="/api",
+                           asset_prefix="/static",
                            changelog_url="/changelog")
 
 
@@ -254,7 +249,7 @@ def api_articles():
             or search in str(a.get("source", "")).lower()
         ]
 
-    payload = _data_flags(now)
+    payload = get_data_flags(now)
     payload.update({
         "articles": articles,
         "total": len(articles),
@@ -280,7 +275,8 @@ def api_refresh():
     try:
         status, payload = _begin_refresh()
     except Exception as e:
-        return jsonify({"status": "error", "message": f"无法启动巡览: {e}"}), 500
+        print(f"启动巡览失败（服务端日志）: {type(e).__name__}: {e}")
+        return jsonify({"status": "error", "message": "无法启动巡览，请稍后重试"}), 500
     return jsonify(payload), status
 
 
@@ -292,32 +288,6 @@ def api_refresh_status():
             "is_refreshing": _is_refreshing,
             "summary": dict(_last_summary),
         })
-
-
-@app.route("/api/stats")
-def api_stats():
-    """获取近 7 日统计信息，支持按来源筛选分类数量。"""
-    now = now_local()
-    articles = filter_recent_articles(load_articles(), now=now, days=RECENT_DAYS)
-    source = request.args.get("source", "")
-    if source:
-        articles = [a for a in articles if a.get("source") == source]
-
-    categories = {}
-    sources = {}
-    for a in articles:
-        cat = a.get("category", "未分类")
-        src = a.get("source", "未知")
-        categories[cat] = categories.get(cat, 0) + 1
-        sources[src] = sources.get(src, 0) + 1
-
-    payload = _data_flags(now)
-    payload.update({
-        "total": len(articles),
-        "categories": categories,
-        "sources": sources,
-    })
-    return jsonify(payload)
 
 
 @app.route("/changelog")
@@ -350,7 +320,7 @@ def bootstrap_data():
         except Exception as e:
             print(f"  ⚠️ 首次抓取失败: {e}")
             print("  服务器仍将启动，稍后可手动刷新")
-    elif _data_flags()["is_stale"]:
+    elif get_data_flags()["is_stale"]:
         print(f"\n⏳ 缓存已超过 {STALE_AFTER_HOURS} 小时未成功更新，后台正在重新巡览...\n")
         try:
             _begin_refresh()

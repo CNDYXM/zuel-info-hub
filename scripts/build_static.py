@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 from flask import render_template  # noqa: E402
 
 import app as web  # noqa: E402
-from config import CATEGORY_NAMES, SOURCES  # noqa: E402
+from config import CATEGORY_META, SOURCES  # noqa: E402
 from storage import atomic_write_json, atomic_write_text  # noqa: E402
 from timeutils import now_local  # noqa: E402
 
@@ -36,7 +36,7 @@ def build(output_dir):
     now = now_local()
     raw = web.load_articles()
     recent = web.get_recent_articles(now=now)
-    flags = web._data_flags(now)
+    flags = web.get_data_flags(now)
 
     articles_payload = dict(flags)
     articles_payload.update({
@@ -52,14 +52,6 @@ def build(output_dir):
         sources.setdefault(s["category"], []).append(s["name"])
     atomic_write_json(out / "api" / "sources", sources)
 
-    categories = {}
-    for a in recent:
-        cat = a.get("category", "未分类")
-        categories[cat] = categories.get(cat, 0) + 1
-    stats_payload = dict(flags)
-    stats_payload.update({"total": len(recent), "categories": categories})
-    atomic_write_json(out / "api" / "stats", stats_payload)
-
     changelog_path = ROOT / "CHANGELOG.md"
     changelog_text = changelog_path.read_text(encoding="utf-8") if changelog_path.exists() else "# 晓观潮\n\n更新日志待书。\n"
     atomic_write_text(out / "api" / "changelog", changelog_text)
@@ -67,12 +59,12 @@ def build(output_dir):
     with web.app.app_context():
         index_html = render_template(
             "index.html",
-            categories=CATEGORY_NAMES,
             version=web.APP_VERSION,
             author=web.APP_AUTHOR,
-            now=now.strftime("%Y-%m-%d %H:%M"),
+            category_meta=CATEGORY_META,
             static_mode=True,
             api_base="api",
+            asset_prefix="static",
             changelog_url="changelog.html",
         )
         changelog_html = render_template(

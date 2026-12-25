@@ -1,12 +1,5 @@
 """ZUEL 信息聚合 - 配置文件"""
 
-# 数据刷新间隔（分钟）
-SCHEDULE_INTERVALS = {
-    "morning": "08:00",
-    "noon": "12:00",
-    "evening": "20:00",
-}
-
 # 监听端口
 PORT = 5000
 
@@ -22,7 +15,8 @@ REFRESH_RATE_LIMIT = 10          # 每个 IP 每小时最多手动刷新次数
 REFRESH_RATE_WINDOW_SECONDS = 3600
 
 # 信息来源站点配置
-# 每个站点配置：名称、分类、首页URL、列表选择器、标题/链接/日期提取规则
+# name: 显示名称；category: 来源分组（仅用于 /api/sources）；url: 官网首页
+# 列表选择器、抓取等待与栏目分类分别在 spiders/zuel_spider.py、cid_table.py 维护
 SOURCES = [
     # ── 校级核心 ──
     {"name": "文澜新闻网", "category": "综合新闻", "url": "https://wellan.zuel.edu.cn"},
@@ -53,17 +47,22 @@ SOURCES = [
     {"name": "心理咨询中心", "category": "通知公告", "url": "https://xlzx.zuel.edu.cn"},
 ]
 
-# 分类显示名称映射（以知识产权学院分类体系为基准）
-CATEGORY_NAMES = {
-    "综合新闻": "🏛️ 综合新闻",
-    "通知公告": "📋 通知公告",
-    "教科动态": "📖 教科动态",
-    "讲座预告": "🎤 讲座预告",
-    "师生远方": "👤 学子风采",
-    "党建工作": "🚩 党建工作",
-    "规章制度": "📜 规章制度",
-    "就业招聘": "💼 就业招聘",
-    "其他资讯": "📄 其他资讯",
+# 九大分类的唯一元数据源：后端校验、前端图标/标签样式、移动端概览配色都从这里注入。
+CATEGORIES = (
+    "综合新闻", "通知公告", "教科动态", "讲座预告", "师生远方",
+    "党建工作", "规章制度", "就业招聘", "其他资讯",
+)
+CATEGORY_META = {
+    "综合新闻": {"icon": "🏛️", "tag_class": "tag-news", "tone": "news"},
+    "通知公告": {"icon": "📋", "tag_class": "tag-notice", "tone": "notice"},
+    "教科动态": {"icon": "📖", "tag_class": "tag-notice", "tone": "edu"},
+    "讲座预告": {"icon": "🎤", "tag_class": "tag-lecture", "tone": "lecture"},
+    "师生远方": {"icon": "👤", "tag_class": "tag-news", "tone": "people"},
+    "党建工作": {"icon": "🚩", "tag_class": "tag-lecture", "tone": "party"},
+    "规章制度": {"icon": "📜", "tag_class": "tag-other", "tone": "rule"},
+    "就业招聘": {"icon": "💼", "tag_class": "tag-job", "tone": "job"},
+    "其他资讯": {"icon": "📄", "tag_class": "tag-other", "tone": "other"},
 }
+assert tuple(CATEGORY_META) == CATEGORIES
 
 # 文章分类只看 URL 中的栏目 cID，完整对照表统一维护在 cid_table.py。

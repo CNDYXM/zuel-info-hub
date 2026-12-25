@@ -8,7 +8,7 @@ from timeutils import TZ
 
 
 def test_cid_table_covers_all_sites_and_uses_only_existing_categories():
-    allowed = set(config.CATEGORY_NAMES)
+    allowed = set(config.CATEGORIES)
     source_names = {s["name"] for s in config.SOURCES}
     assert source_names <= set(CID_TABLE)
     assert any(key.startswith("跨站引用专栏") for key in CID_TABLE)
@@ -64,6 +64,16 @@ def test_classification_depends_only_on_cid_not_title_or_source():
     assert not hasattr(config, "CLASSIFY_RULES")
     assert not hasattr(config, "SITE_CAT_MAP")
     assert not hasattr(sp, "classify")
+
+
+def test_category_metadata_is_single_source_and_named_shisheng_yuanfang():
+    assert config.CATEGORIES == ("综合新闻", "通知公告", "教科动态", "讲座预告", "师生远方", "党建工作", "规章制度", "就业招聘", "其他资讯")
+    assert tuple(config.CATEGORY_META) == config.CATEGORIES
+    assert "师生远方" in config.CATEGORY_META
+    assert "学子风采" not in config.CATEGORY_META
+    assert not hasattr(config, "CATEGORY_NAMES")
+    for cat, meta in config.CATEGORY_META.items():
+        assert meta["icon"] and meta["tag_class"] and meta["tone"], cat
 
 
 def test_bs_extract_links_uses_cid_only():

@@ -28,6 +28,7 @@ def test_blocked_resource_types_only_nonessential():
     ("/12关于做好期末教学安排的通知", "关于做好期末教学安排的通知"),
     ("-6关于举办校园招聘会的通知", "关于举办校园招聘会的通知"),
     ("／9关于开展安全教育的通知", "关于开展安全教育的通知"),
+    ("六月14日活动安排通知", "活动安排通知"),
 ])
 def test_clean_title_strips_month_prefixes(raw, expected):
     assert sp.clean_title(raw) == expected
@@ -41,6 +42,46 @@ def test_clean_title_strips_month_prefixes(raw, expected):
 ])
 def test_clean_title_keeps_normal_titles(raw):
     assert sp.clean_title(raw) == raw
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("2026-12-18经济学院2025级本科生年级大会顺利召开", "经济学院2025级本科生年级大会顺利召开"),
+    ("2026-12-20【学术讲座】法商史研究名家讲坛第八期成功举办", "【学术讲座】法商史研究名家讲坛第八期成功举办"),
+    ("2312月经济学院2026年度本科生班级导师考核结果公示", "经济学院2026年度本科生班级导师考核结果公示"),
+    ("2512月【预答辩】经济学院2026—2027学年第一学期研究生学位论文预答辩公告", "【预答辩】经济学院2026—2027学年第一学期研究生学位论文预答辩公告"),
+])
+def test_clean_title_strips_attached_full_dates_and_compressed_yymm(raw, expected):
+    assert sp.clean_title(raw) == expected
+
+
+@pytest.mark.parametrize("raw", [
+    "2026年度“江虹财税法奖学金”获奖情况公示",
+    "2027年全国大学生英语竞赛报名通知",
+    "2026-2027学年第一学期本科生选课安排",
+    "十二月2027-2028年研究生教育教学改革项目材料公示",
+])
+def test_clean_title_keeps_legitimate_year_openings(raw):
+    assert sp.clean_title(raw) == raw
+
+
+def test_clean_title_is_idempotent_for_stored_titles():
+    for raw in ("十二月2027-2028年研究生教育教学改革项目材料公示", "经济学院2025级本科生年级大会顺利召开", "2027年全国大学生英语竞赛报名通知"):
+        once = sp.clean_title(raw)
+        assert sp.clean_title(once) == once
+
+
+def test_title_is_capped_at_60_chars_with_ellipsis():
+    sixty = "字" * 60
+    assert sp.clean_title(sixty) == sixty
+    assert len(sp.clean_title(sixty)) == 60
+    long_title = "题" * 80
+    result = sp.clean_title(long_title)
+    assert result == "题" * 59 + "…"
+    assert len(result) == 60 and result.endswith("…")
+    assert sp.truncate_title("短标题") == "短标题"
+    assert sp.truncate_title(None) is None
+    # 截断前去掉第 59 位后多余的空白，避免“字 + 空格 + …”
+    assert sp.truncate_title("标" * 55 + "     " + "题" * 20) == "标" * 55 + "…"
 
 
 def test_recent_url_check_uses_beijing_today():

@@ -1,10 +1,17 @@
 import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = [ROOT / "templates" / "index.html", ROOT / "templates" / "changelog.html"]
+
+
+def _read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("path", TEMPLATES)
@@ -17,24 +24,119 @@ def test_templates_have_no_remote_runtime_dependencies_or_leaked_keys(path):
 def test_feedback_and_admin_features_are_completely_removed():
     assert not (ROOT / "templates" / "admin.html").exists()
     assert not (ROOT / "data" / "feedback.json").exists()
-    for path in TEMPLATES:
-        text = path.read_text(encoding="utf-8")
+    for rel in ("templates/index.html", "templates/changelog.html", "static/js/index.js", "static/js/changelog.js", "static/css/index.css", "static/css/changelog.css"):
+        text = _read(rel)
         for removed in ("建言", "入阁", "fbModal", "fb-modal", "toggleFb", "submitFb", "/api/feedback", 'href="/admin"'):
-            assert removed not in text, f"{path.name} 仍有已取消的反馈/后台残留 {removed}"
-    app_text = (ROOT / "app.py").read_text(encoding="utf-8")
+            assert removed not in text, f"{rel} 仍有已取消的反馈/后台残留 {removed}"
+    app_text = _read("app.py")
     for removed in ("api_feedback", "load_feedback", "admin_login", "admin_dashboard", "ADMIN_PASS", "FEEDBACK_MAX_LENGTH"):
         assert removed not in app_text
-    config_text = (ROOT / "config.py").read_text(encoding="utf-8")
+    config_text = _read("config.py")
     assert "FEEDBACK_" not in config_text
 
 
+def test_dead_code_removed_and_dependencies_pinned():
+    app_text = _read("app.py")
+    config_text = _read("config.py")
+    for dead in ("def save_articles", "def api_stats", "APP_NAME", "APP_TAGLINE", "atomic_write_json"):
+        assert dead not in app_text, dead
+    for dead in ("SCHEDULE_INTERVALS", "CATEGORY_NAMES"):
+        assert dead not in config_text, dead
+    assert "def get_data_flags" in app_text and "def _data_flags" not in app_text
+    for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            assert "==" in line, f"依赖未精确锁定: {line}"
+    dev = (ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert "pytest==" in dev
+    assert not (ROOT / "deploy" / "github-pages-workflow.yml").exists()
+    assert (ROOT / ".github" / "workflows" / "pages.yml").is_file()
+
+
+def test_templates_are_thin_and_assets_are_external_and_cacheable():
+    index = _read("templates/index.html")
+    changelog = _read("templates/changelog.html")
+    assert "<style>" not in index and "<style>" not in changelog
+    assert len(index.splitlines()) < 160 and len(changelog.splitlines()) < 80
+    assert '{{ asset_prefix }}/css/index.css' in index
+    assert '{{ asset_prefix }}/js/index.js' in index
+    assert '{{ asset_prefix }}/css/changelog.css' in changelog
+    assert '{{ asset_prefix }}/js/changelog.js' in changelog
+    assert "{{ asset_prefix }}/vendor/marked.min.js" in changelog
+    for rel in ("static/css/index.css", "static/js/index.js", "static/css/changelog.css", "static/js/changelog.js"):
+        assert (ROOT / rel).is_file() and (ROOT / rel).stat().st_size > 2000
+
+
+@pytest.mark.parametrize("rel", ["static/js/index.js", "static/js/changelog.js"])
+def test_javascript_syntax_with_node(rel):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    subprocess.run([node, "--check", str(ROOT / rel)], check=True, capture_output=True, timeout=20)
+
+
 def test_sticky_header_and_toolbar_share_one_height_variable():
-    text = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
-    assert "--header-h: 52px;" in text
-    assert "height: var(--header-h);" in text
-    assert "top: var(--header-h);" in text
-    toolbar = text.split(".sticky-toolbar {", 1)[1].split("}", 1)[0]
+    css = _read("static/css/index.css")
+    assert "--header-h: 52px;" in css
+    assert "height: var(--header-h);" in css
+    toolbar = css.split(".sticky-toolbar {", 1)[1].split("}", 1)[0]
     assert "top: var(--header-h);" in toolbar
+
+
+def test_index_renders_untrusted_fields_with_dom_api_only():
+    js = _read("static/js/index.js")
+    template = _read("templates/index.html")
+    assert "window.open('" not in js
+    assert "openArticle" not in js and "tabIndex = 0" not in js
+    assert "textContent" in js and "createElement" in js and "replaceChildren" in js
+    assert "getSafeUrl" in js and "endsWith('.zuel.edu.cn')" in js
+    assert "CATEGORY_META" in js and '"综合新闻":"🏛️"' not in js
+    assert "function clampTitle" in js and "MAX_TITLE_CHARS = 60" in js
+    render_articles = js.split("function renderArticles", 1)[1].split("function updateActiveFilters", 1)[0]
+    assert "innerHTML" not in render_articles
+    assert "link.textContent = titleText" in render_articles and "link.rel = 'noopener noreferrer'" in render_articles
+    changelog_js = _read("static/js/changelog.js")
+    assert "/changelog?ts=" in changelog_js and "cache: 'no-store'" in changelog_js
+    assert "categoryMeta: {{ category_meta|tojson }}" in template
+
+
+def test_mobile_overview_rail_and_a11y_are_wired():
+    template = _read("templates/index.html")
+    css = _read("static/css/index.css")
+    js = _read("static/js/index.js")
+    for token in ('id="mobileOverview"', 'id="moDate"', 'id="moLunar"', 'id="moTide"', 'id="moTotal"', 'id="moCats"', 'id="moBar"', 'id="moLegend"', 'id="catRail"', 'id="catPrev"', 'id="catNext"'):
+        assert token in template, token
+    assert template.count("<h2") >= 3 and "<h3" not in template
+    assert 'role="status" aria-live="polite"' in template
+    assert 'aria-label="搜索文章标题或来源"' in template
+    assert 'aria-pressed="false"' in template and 'aria-expanded="false"' in template
+    assert 'aria-label="查看更新日志"' in template and 'float-sub">更新日志' in template
+    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop"):
+        assert token in js or token in css, token
+    assert ".mobile-overview { display: none; }" in css and "display: block; position: relative; overflow: hidden;" in css
+    assert ".cat-rail.show-next::after" in css and "scroll-behavior: smooth" in css and "scroll-snap-type: x proximity" in css
+    # 用户要求保留并强化动效：不得用 prefers-reduced-motion 关掉动画
+    assert "prefers-reduced-motion" not in css
+
+
+def test_contrast_tokens_and_motion_polish():
+    css = _read("static/css/index.css")
+    assert "--ink-faint: #746b60;" in css and "--ink-faint: #9a9186;" in css
+    assert "--gold: #8a672a;" in css
+    for token in ("--ease-out:", "--ease-spring:", "@keyframes card-enter", "@keyframes icon-pop", "@keyframes overview-in", "@keyframes seg-in", "@keyframes chip-in", "@keyframes menu-in"):
+        assert token in css, token
+    changelog_css = _read("static/css/changelog.css")
+    assert "--ink-faint: #746b60;" in changelog_css and "--ink-faint: #9a9186;" in changelog_css
+    assert "@keyframes theme-pop" in changelog_css
+
+
+def test_precise_solar_term_table_embedded():
+    js = _read("static/js/index.js")
+    m = re.search(r"var JIEQI_TABLE = '([0-9a-v]+)';", js)
+    assert m and len(m.group(1)) == 201 * 24
+    row_2026 = m.group(1)[126 * 24:127 * 24]
+    assert row_2026 == "5k4i5k5k5l5l7n7n7n8n7m7m"
+    assert "bestDiff<=2" not in js and "jieqiDates" not in js
+    assert "getJieqi(y, m, d)" in js
 
 
 def test_marked_vendor_is_local_and_licensed():
@@ -47,18 +149,6 @@ def test_marked_vendor_is_local_and_licensed():
     assert "Copyright" in content or "copyright" in content
 
 
-def test_index_renders_untrusted_fields_with_dom_api_only():
-    text = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
-    assert "window.open('\\''" not in text
-    assert "onclick=\"window.open" not in text
-    assert "textContent" in text and "createElement" in text and "replaceChildren" in text
-    assert "getSafeUrl" in text and "endsWith('.zuel.edu.cn')" in text
-    changelog_text = (ROOT / "templates" / "changelog.html").read_text(encoding="utf-8")
-    assert "/changelog?ts=" in changelog_text and "cache: 'no-store'" in changelog_text
-    assert ".cat-scroll" in text and "overflow-x: auto" in text and "min-width: 0" in text
-    assert "innerHTML" not in text.split("function renderArticles", 1)[1].split("function updateActiveFilters", 1)[0]
-
-
 def test_static_build_outputs_pages_and_api(tmp_path):
     from scripts.build_static import build
 
@@ -66,18 +156,21 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     result = build(str(out))
     index = (out / "index.html").read_text(encoding="utf-8")
     changelog = (out / "changelog.html").read_text(encoding="utf-8")
-    assert "const STATIC_MODE = true;" in index
-    assert 'const API_BASE = "api";' in index
+    assert "staticMode: true" in index and 'apiBase: "api"' in index
+    assert '"师生远方"' in index and "学子风采" not in index
     assert 'href="changelog.html"' in index
+    assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
     assert 'class="btn-refresh"' not in index
-    assert 'id="fbModal"' not in index
-    assert 'href="/admin"' not in index
-    assert "const STATIC_MODE = true;" in changelog
+    assert 'id="fbModal"' not in index and 'href="/admin"' not in index
+    assert "staticMode: true" in changelog
     assert 'src="static/vendor/marked.min.js"' in changelog
+    assert 'href="static/css/changelog.css"' in changelog and 'src="static/js/changelog.js"' in changelog
     assert 'href="index.html"' in changelog
-    assert 'id="fbModal"' not in changelog
     assert (out / ".nojekyll").is_file()
-    assert (out / "static" / "vendor" / "marked.min.js").is_file()
+    for rel in ("static/vendor/marked.min.js", "static/css/index.css", "static/js/index.js", "static/css/changelog.css", "static/js/changelog.js"):
+        assert (out / rel).is_file(), rel
+    assert not (out / "api" / "stats").exists()
+    assert {p.name for p in (out / "api").iterdir()} == {"articles", "sources", "changelog"}
 
     payload = json.loads((out / "api" / "articles").read_text(encoding="utf-8"))
     assert isinstance(payload["articles"], list)
@@ -86,6 +179,7 @@ def test_static_build_outputs_pages_and_api(tmp_path):
         assert key in payload
     for a in payload["articles"]:
         assert set(a) >= {"title", "url", "date", "source", "category"}
+        assert len(a["title"]) <= 60
         assert a["url"].startswith("https://") and "zuel.edu.cn" in a["url"]
 
     sources = json.loads((out / "api" / "sources").read_text(encoding="utf-8"))

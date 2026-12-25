@@ -115,8 +115,18 @@ def norm_url(href, base):
     return base.rstrip("/") + "/" + href.lstrip("/")
 
 
+MAX_TITLE_LENGTH = 60
+
+
+def truncate_title(title, limit=MAX_TITLE_LENGTH):
+    """标题最多保留 limit 个字符（含省略号），超出时末尾用单个 … 收束。"""
+    if not isinstance(title, str) or len(title) <= limit:
+        return title
+    return title[:limit - 1].rstrip() + "…"
+
+
 def clean_title(title):
-    """清洗标题：去前部日期前缀 + 去尾部活动元数据"""
+    """清洗标题：去前部日期前缀、去尾部活动元数据，并截断到 60 字以内。"""
     if not title or len(title) < 8:
         return title
 
@@ -125,9 +135,14 @@ def clean_title(title):
         r'^\d{6}\d{0,2}\s*',                # 202605 / 20260512
         r'^\d{4}年\d{1,2}月\d{1,2}日\s*',   # 2026年06月12日
         r'^\d{4}\.\d{2}\.\d{2}\s*',          # 2026.06.12
+        # 2026-12-18经济… / 2026-12-20【…】：完整年月日紧贴正文才剥；保留“2026-2027学年”
+        r'^\d{4}[-/](?:0?[1-9]|1[0-2])[-/](?:0?[1-9]|[12]\d|3[01])(?=[一-鿿【《〈「『（(〔“"])',
+        # 2312月经济… / 2512月【…】：站点把年月压成 YYMM月 的写法
+        r'^\d{2}(?:0[1-9]|1[0-2])月\s*(?=[一-鿿【《〈「『（(〔“"])',
         r'^\d{1,2}月\d{1,2}日\s*',           # 6月12日
         r'^\d{1,2}月\s*',                     # 6月
-        r'^[零一二三四五六七八九十]{1,2}月\d{1,2}\s*',  # 六月14
+        # 六月14 / 六月14活动；日数须为合法日期且后面不再跟数字，避免把“十二月2027-2028年…”误当日期前缀
+        r'^[零一二三四五六七八九十]{1,2}月(?:0?[1-9]|[12]\d|3[01])日?(?!\d)\s*(?=[一-鿿【《〈「『（(〔“"])',
         r'^\d{2}(?=[一-鿿])',                 # 26会计学院 → 2位数字紧跟中文
     ]
 
@@ -182,7 +197,7 @@ def clean_title(title):
             title = title[:cut_pos].strip()
             title = re.sub(r'(?:主持人|主讲人|报告人|通讯员|作者)[：:]?$', '', title).strip()
 
-    return title
+    return truncate_title(title)
 
 
 CID_PATTERN = re.compile(r"/c(\d+)a\d+/", re.I)
@@ -473,6 +488,7 @@ def _merge_articles(site_results, old_articles, now):
             if not raw.get("url"):
                 continue
             a = dict(raw)
+            a["title"] = truncate_title(a.get("title", ""))
             if parse_article_date(a.get("date")) is None:
                 a["date"] = "近日"
                 a["first_seen"] = now_iso
@@ -489,6 +505,7 @@ def _merge_articles(site_results, old_articles, now):
         a = dict(raw)
         if not _is_recent(a, now):
             continue
+        a["title"] = truncate_title(a.get("title", ""))
         title = a.get("title", "")
         if not title or not is_article(url, title):
             continue

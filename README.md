@@ -18,9 +18,11 @@
 - **24 站聚合**：校级核心、各学院与职能部门，统一标题清洗、去重与分类
 - **9 类精准分类**：综合新闻、通知公告、教科动态、讲座预告、师生远方、党建工作、规章制度、就业招聘、其他资讯；全部依据官网栏目 cID 查表，不靠标题猜词
 - **潮汐等级（巡潮）**：按近 7 日实际文章总量评定小潮 / 中潮 / 大潮 / 巨潮 / 风暴潮
-- **文雅界面**：宣纸配色、本地字体回退、右侧“概览”含农历节气与巡潮等级
-- **深色模式**：手动切换或按本地时间自动切换，偏好持久化
-- **二维筛选**：分类 + 来源联合筛选，标题/来源搜索，全部在前端即时完成
+- **文雅界面**：宣纸配色、本地字体回退、右侧“概览”含农历与精确节气、巡潮等级与分类占比
+- **移动端“今日潮讯”**：窄屏在文章流顶部呈现日期、农历节气、巡潮、近七日总数/类别数、彩色分类占比条与可点击图例
+- **分类胶囊轨道**：可横滑并带左右渐隐与箭头提示；深色模式手动或按本地时间自动切换，偏好持久化
+- **丝滑动效与无障碍**：主题按钮轻弹、胶囊悬浮、卡片错峰淡入、占比条舒展、菜单弹性展开；辅助文字对比度 ≥ 4.5:1，补齐 ARIA 状态与键盘语义
+- **二维筛选**：分类 + 来源联合筛选，标题/来源搜索，全部在前端即时完成；标题最长 60 字，超出以 `…` 收束
 - **数据可信**：读取时再次按北京时间过滤近期文章，超过 14 小时未成功更新会显示陈旧提示
 - **全自动巡更**：GitHub Actions 每日北京时间 08:00 / 12:00 / 20:00 定时抓取并发布静态站点
 - **轻量无账户**：纯资讯阅读工具，不提供注册登录、管理后台或留言反馈，也不保存访客会话与个人信息
@@ -33,7 +35,7 @@
 |------|------|
 | 后端 | Python 3.13 + Flask + gunicorn（单 worker 多线程） |
 | 爬虫 | Playwright 直调无头 Chromium + BeautifulSoup，6 路并发 |
-| 前端 | 原生 HTML5 + CSS3（CSS 变量、深色模式）+ 原生 JavaScript，无前端构建工具 |
+| 前端 | 原生 HTML5 + CSS3（CSS 变量、深色模式、精细动效）+ 原生 JavaScript，样式与脚本为独立可缓存静态资源，无前端构建工具 |
 | 数据存储 | JSON 文件（原子写入，无数据库、无用户数据） |
 | 定时与托管 | GitHub Actions（定时抓取 + 构建）+ GitHub Pages（纯静态站点） |
 
@@ -51,7 +53,7 @@
 
 1. 默认分支 `master` 更新后，按 cron（UTC `0 0,4,12 * * *`，即北京时间 08:00 / 12:00 / 20:00）自动运行。
 2. 也可在仓库 **Actions** 页选择 `巡览并发布到 GitHub Pages` → **Run workflow** 手动触发（`workflow_dispatch`）。
-3. 如需在克隆仓库中重新启用，可参考同内容模板 [deploy/github-pages-workflow.yml](deploy/github-pages-workflow.yml)；推送 `.github/workflows/` 需要凭据具备 `workflow` scope（`gh auth refresh -h github.com -s workflow`），并在 **Settings → Pages → Build and deployment** 使用 **GitHub Actions** 作为 Source。
+3. 工作流唯一维护在 [.github/workflows/pages.yml](.github/workflows/pages.yml)；若在其他仓库重新启用，推送 `.github/workflows/` 需要凭据具备 `workflow` scope（`gh auth refresh -h github.com -s workflow`），并在 **Settings → Pages → Build and deployment** 使用 **GitHub Actions** 作为 Source。
 
 每次工作流都会：运行自动化测试 → 安装 Chromium → 运行 `scripts/crawl.py` 抓取并写回近期文章 → 运行 `scripts/build_static.py` 生成 `dist/` → 上传并部署到 Pages。抓取健康站点低于 50% 时任务失败，不会用残缺数据覆盖线上版本。页面中的 `api/articles` 等是每次部署时的最新构建快照，随定时任务更新。
 
@@ -129,7 +131,9 @@ docker run -d --name xgchao --restart always -p 80:5000 \
 ## 数据与抓取可靠性
 
 - **7 日窗口**：统一使用 `Asia/Shanghai`。有日期的文章按日期判定；无日期的“近日”条目会记录 `first_seen`，下次刷新时仍按首次发现时间判断是否过期。
-- **读取时过滤**：`/api/articles` 与 `/api/stats` 都只统计近 7 日文章，旧缓存不会被当成最新简讯展示。
+- **读取时过滤**：`/api/articles` 只返回近 7 日文章，旧缓存不会被当成最新简讯展示；分类在读取时也按 cID 重算。
+- **标题规范**：自动清洗日期拼接前缀并保留合法年份开头，最终标题不超过 60 字，超出以单个 `…` 截断（爬虫、缓存合并、接口读取与前端展示四层保护）。
+- **农历节气**：内置 1900–2100 年精确二十四节气日期表，本地计算，无第三方接口。
 - **成功元数据**：成功写入后更新 `data/crawl_meta.json` 的 `last_success`；页面依据它判断数据是否超过 14 小时未更新。旧缓存若没有该元数据，一律视为待刷新，启动时会自动重新巡览。
 - **健康度保护**：只有“返回文章的站点数 / 总站点数 ≥ 50%”且结果非空时才写盘；否则保留上一次完好缓存并向界面回报失败原因。
 - **原子写入**：文章缓存、抓取元数据、静态产物均通过临时文件 + `os.replace` 写入，读取方不会看到半截 JSON。
@@ -152,30 +156,34 @@ docker run -d --name xgchao --restart always -p 80:5000 \
 zuel-info-hub/
 ├── app.py                    # Flask 主程序、只读资讯 API、手动巡览与数据健康判定
 ├── wsgi.py                   # gunicorn 生产入口（单 worker）
-├── config.py                 # 站点配置、九大分类名称、阈值与限流参数
+├── config.py                 # 站点配置、九大分类唯一元数据 CATEGORIES/CATEGORY_META、阈值与限流参数
 ├── cid_table.py              # 840 个栏目 cID → (栏目名称, 分类) 的完整对照表（唯一分类依据）
 ├── storage.py                # 原子 JSON/文本写入
 ├── timeutils.py              # 北京时间与近 7 日判定
 ├── spiders/
-│   └── zuel_spider.py        # Playwright 爬虫引擎：拦截提速、清洗、健康度报告
+│   └── zuel_spider.py        # Playwright 爬虫引擎：拦截提速、标题清洗与 60 字截断、健康度报告
 ├── scripts/
 │   ├── crawl.py              # Actions/计划任务批量抓取入口
 │   └── build_static.py       # 导出纯静态站点到 dist/
 ├── templates/
-│   ├── index.html            # 首页（动态/静态共用）
-│   └── changelog.html        # 更新日志（本地 marked 渲染）
+│   ├── index.html            # 首页骨架（动态/静态共用，运行配置内联注入）
+│   └── changelog.html        # 更新日志骨架（本地 marked 渲染）
 ├── static/
+│   ├── css/
+│   │   ├── index.css         # 首页样式：概览、胶囊轨道、响应式、精细动效
+│   │   └── changelog.css     # 更新日志样式
+│   ├── js/
+│   │   ├── index.js          # 首页逻辑：本地筛选统计、移动端概览、主题与巡览轮询
+│   │   └── changelog.js      # 更新日志渲染与版本导航
 │   └── vendor/marked.min.js  # 本地托管的 Markdown 渲染器
-├── .github/workflows/pages.yml  # 已启用：定时巡览、测试并发布 GitHub Pages
-├── deploy/
-│   └── github-pages-workflow.yml  # 同内容工作流模板副本，便于迁移或重新启用
+├── .github/workflows/pages.yml  # 唯一工作流：定时巡览、测试并发布 GitHub Pages
 ├── tests/                    # pytest 自动化测试
 ├── data/
 │   ├── articles.json         # 文章缓存
 │   └── crawl_meta.json       # 上次成功巡览元数据（运行期生成）
 ├── Dockerfile
-├── requirements.txt
-├── requirements-dev.txt
+├── requirements.txt          # 运行依赖，精确版本锁定
+├── requirements-dev.txt      # 测试依赖，精确版本锁定
 ├── CHANGELOG.md
 └── README.md
 ```
@@ -189,7 +197,7 @@ venv\Scripts\pip install -r requirements-dev.txt
 venv\Scripts\python -m pytest -q
 ```
 
-测试覆盖：北京时间 7 日窗口与“近日”过期规则、原子写入、旧缓存过滤、陈旧标记、抓取成功/失败汇总、手动刷新冷却、异常保护、cID 对照表完整性与纯 cID 分类、旧缓存按 cID 重算、反馈与后台功能及相关入口已彻底移除、移动端顶栏与分类工具栏共用高度变量等。GitHub Actions 在抓取前也会先运行测试。
+测试覆盖：北京时间 7 日窗口与“近日”过期规则、原子写入、旧缓存过滤、陈旧标记、抓取成功/失败汇总、手动刷新冷却、友好错误提示、cID 对照表完整性与纯 cID 分类、旧缓存按 cID 重算、标题日期清洗与 60 字截断、精确节气表、分类元数据单一来源、前端静态资源与 DOM 安全、移动端概览/胶囊轨道/无障碍/动效约束、死代码与重复工作流清理、反馈与后台功能彻底移除等。GitHub Actions 在抓取前也会先运行测试。
 
 ---
 

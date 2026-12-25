@@ -69,6 +69,7 @@ def test_removed_feedback_and_admin_features_are_gone(client):
     assert client.post("/api/feedback", json={"content": "不应再接收"}).status_code == 404
     assert client.post("/admin/feedback/x/read").status_code == 404
     assert client.delete("/admin/feedback/x").status_code == 404
+    assert client.get("/api/stats").status_code == 404
     root = client.get("/").get_data(as_text=True)
     assert "建言" not in root and "入阁" not in root and "fbModal" not in root
     log = client.get("/changelog").get_data(as_text=True)
@@ -102,15 +103,14 @@ def test_api_articles_filters_stale_cache_by_date(client):
     assert len(d["articles"]) == 0
 
 
-def test_api_stats_uses_only_recent_articles_and_cid_categories(client):
-    _write_articles(articles=_sample_articles())
+def test_api_defensively_caps_overlong_cached_title(client):
+    today = now_local().date().isoformat()
+    _write_articles(articles=[{"title": "题" * 90, "url": "https://wellan.zuel.edu.cn/2026/1225/c1668a1/page.htm",
+                              "date": today, "source": "文澜新闻网", "category": "综合新闻"}])
     _fresh_meta()
-    d = client.get("/api/stats").get_json()
-    assert d["total"] == 3
-    assert d["categories"] == {"通知公告": 1, "讲座预告": 1, "综合新闻": 1}
-    assert d["is_stale"] is False
-    d = client.get("/api/stats?source=教务部").get_json()
-    assert d["total"] == 1 and d["categories"] == {"通知公告": 1}
+    d = client.get("/api/articles").get_json()
+    title = d["articles"][0]["title"]
+    assert len(title) == 60 and title == "题" * 59 + "…"
 
 
 def test_stale_meta_marks_payload(client):
@@ -121,8 +121,6 @@ def test_stale_meta_marks_payload(client):
     assert d["data_status"] == "stale"
     assert d["age_hours"] >= 29
     assert d["total"] == 3
-    d = client.get("/api/stats").get_json()
-    assert d["is_stale"] is True and d["total"] == 3
 
 
 def test_legacy_cache_without_meta_is_marked_stale(client):
@@ -214,7 +212,7 @@ def test_refresh_api_success_and_cooldown(client, monkeypatch):
     assert len(calls) == 1
 
 
-def test_refresh_busy_and_worker_exception_summary(client, monkeypatch):
+def test_refresh_busy_and_worker_exception_summary(client, monkeypatch, capsys):
     web._is_refreshing = True
     r = client.post("/api/refresh")
     assert r.status_code == 200 and r.get_json()["status"] == "busy"
@@ -227,8 +225,22 @@ def test_refresh_busy_and_worker_exception_summary(client, monkeypatch):
     monkeypatch.setattr(web, "run_spider", boom)
     web._refresh_worker()
     assert web._last_summary["ok"] is False
-    assert "模拟网络中断" in web._last_summary["error"]
+    # 前端只看到友好的短提示，具体技术异常留在服务端日志
+    assert web._last_summary["error"] == "巡览过程出现异常，已保留上次缓存，请稍后重试"
+    assert "模拟网络中断" not in web._last_summary["error"]
+    assert "模拟网络中断" in capsys.readouterr().out
     assert web._is_refreshing is False
+
+
+def test_refresh_start_failure_is_friendly(client, monkeypatch, capsys):
+    def broken():
+        raise RuntimeError("内部启动细节")
+    monkeypatch.setattr(web, "_begin_refresh", broken)
+    r = client.post("/api/refresh")
+    assert r.status_code == 500
+    assert r.get_json() == {"status": "error", "message": "无法启动巡览，请稍后重试"}
+    out = capsys.readouterr().out
+    assert "内部启动细节" in out
 
 
 def test_bootstrap_fresh_cache_does_not_crawl(client, monkeypatch):
@@ -274,7 +286,7 @@ def test_bootstrap_stale_cache_refreshes_in_background(client, monkeypatch):
     assert calls == ["background"]
     assert web._is_refreshing is False
     assert web._last_summary["ok"] is True
-    assert web._data_flags()["is_stale"] is False
+    assert web.get_data_flags()["is_stale"] is False
 
 
 def test_security_headers_and_sources(client):
