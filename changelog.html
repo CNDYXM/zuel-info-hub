@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>更新日志 · 晓观潮</title>
-<script src="{{ asset_prefix }}/vendor/marked.min.js"></script>
+<script src="static/vendor/marked.min.js"></script>
 <style>
 :root {
   --ink: #1a1a1a;
@@ -432,31 +432,15 @@ body {
 
 <!-- 悬浮按钮组 -->
 <div class="float-group">
-  <a href="{{ home_url }}" class="float-btn" title="返回首页">🌊 归潮</a>
-  {% if not static_mode %}
-  <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
-  {% endif %}
+  <a href="index.html" class="float-btn" title="返回首页">🌊 归潮</a>
+  
 </div>
 
-{% if not static_mode %}
-<!-- 建言弹窗 -->
-<div class="fb-modal" id="fbModal">
-  <div class="fb-modal-inner">
-    <h3>📬 说两句</h3>
-    <textarea id="fbContent" placeholder="发现了什么问题？有什么建议？"></textarea>
-    <input id="fbContact" placeholder="联系方式（选填）">
-    <div class="fb-actions">
-      <button onclick="submitFb()">发送</button>
-      <button class="cancel" onclick="toggleFb()">取消</button>
-    </div>
-    <div class="fb-status" id="fbStatus"></div>
-  </div>
-</div>
-{% endif %}
+
 
 <script>
-const STATIC_MODE = {{ static_mode|tojson }};
-const API_BASE = {{ api_base|tojson }};
+const STATIC_MODE = true;
+const API_BASE = "api";
 // ── visibility 切换时刷新主题（如从主页切回来）──
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden) {

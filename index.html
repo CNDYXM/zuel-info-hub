@@ -524,11 +524,7 @@ body {
     <div class="header-right">
       <span class="last-update" id="lastUpdate">加载中...</span>
       <button class="btn-icon" id="btnTheme" onclick="toggleTheme()" title="朝夕切换">🌙</button>
-      {% if not static_mode %}
-      <button class="btn-refresh" id="btnRefresh" onclick="refreshData()">
-        <span class="icon">↻</span> 巡览
-      </button>
-      {% endif %}
+      
     </div>
   </div>
 </header>
@@ -539,12 +535,7 @@ body {
   <p class="stale-copy"><strong class="stale-title">潮信未及</strong><span id="staleText"></span></p>
 </div>
 
-{% if not static_mode %}
-<!-- 刷新横幅 -->
-<div class="refresh-banner" id="refreshBanner">
-  <span class="spinner-sm"></span><span id="refreshMsg">巡览中，诸站遍访需时，静候片刻...</span>
-</div>
-{% endif %}
+
 
 <!-- 工具栏 -->
 <div class="sticky-toolbar">
@@ -595,7 +586,7 @@ body {
 
 <!-- 页脚 -->
 <div class="footer">
-  钟声渡晓南 · 七日一巡来 &nbsp;|&nbsp; v{{ version }} · {{ author }} &nbsp;|&nbsp;
+  钟声渡晓南 · 七日一巡来 &nbsp;|&nbsp; v1.3.0 · 识舟 × 江渡秋 &nbsp;|&nbsp;
   <a href="https://www.zuel.edu.cn" target="_blank">中南大官网</a>
 </div>
 
@@ -603,35 +594,18 @@ body {
 
 <!-- 悬浮按钮组 -->
 <div class="float-group">
-  <a href="{{ changelog_url }}" class="float-btn" title="更新日志">📜 新章</a>
-  {% if not static_mode %}
-  <a href="/admin" class="float-btn" title="后台管理">⚙️ 入阁</a>
-  <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
-  {% endif %}
+  <a href="changelog.html" class="float-btn" title="更新日志">📜 新章</a>
+  
 </div>
 
-{% if not static_mode %}
-<!-- 建言弹窗 -->
-<div class="fb-modal" id="fbModal">
-  <div class="fb-modal-inner">
-    <h3>📬 说两句</h3>
-    <textarea id="fbContent" placeholder="发现了什么问题？有什么建议？"></textarea>
-    <input id="fbContact" placeholder="联系方式（选填）">
-    <div class="fb-actions">
-      <button onclick="submitFb()">发送</button>
-      <button class="cancel" onclick="toggleFb()">取消</button>
-    </div>
-    <div class="fb-status" id="fbStatus"></div>
-  </div>
-</div>
-{% endif %}
+
 
 <div class="zuel-tooltip" id="zuelTooltip"></div>
 
 <!-- SCRIPTS -->
 <script>
-const STATIC_MODE = {{ static_mode|tojson }};
-const API_BASE = {{ api_base|tojson }};
+const STATIC_MODE = true;
+const API_BASE = "api";
 
 // ── 全局状态 ──
 let rawArticles = [];
