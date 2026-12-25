@@ -42,24 +42,17 @@
 
 ## 部署方式
 
-### 方式一：GitHub Pages（纯静态托管，无需常驻服务器）
+### 方式一：GitHub Pages（推荐，无需常驻服务器）
 
-当前 GitHub 仓库的 `gh-pages` 分支保存由 `scripts/build_static.py` 生成的静态产物，通过 Pages 的分支构建发布到：
+线上地址：**https://cndyxm.github.io/zuel-info-hub/**
 
-**https://cndyxm.github.io/zuel-info-hub/**
+仓库已启用 GitHub Actions 发布 GitHub Pages，工作流见 [.github/workflows/pages.yml](.github/workflows/pages.yml)：
 
-页面中的 `api/articles` 等文件是构建时的数据快照，不会自行变化。更新线上内容可重新执行 `python scripts/build_static.py` 并发布构建产物。
+1. 默认分支 `master` 更新后，按 cron（UTC `0 0,4,12 * * *`，即北京时间 08:00 / 12:00 / 20:00）自动运行。
+2. 也可在仓库 **Actions** 页选择 `巡览并发布到 GitHub Pages` → **Run workflow** 手动触发（`workflow_dispatch`）。
+3. 如需在克隆仓库中重新启用，可参考同内容模板 [deploy/github-pages-workflow.yml](deploy/github-pages-workflow.yml)；推送 `.github/workflows/` 需要凭据具备 `workflow` scope（`gh auth refresh -h github.com -s workflow`），并在 **Settings → Pages → Build and deployment** 使用 **GitHub Actions** 作为 Source。
 
-#### 自动定时更新（GitHub Actions）
-
-定时工作流模板保存在 [deploy/github-pages-workflow.yml](deploy/github-pages-workflow.yml)（本地开发时对应 `.github/workflows/pages.yml`）。向 GitHub 推送 `.github/workflows/` 下的文件要求凭据具备 `workflow` scope；若当前登录凭据只有 `repo` 等权限，GitHub 会拒绝该路径，需要先执行 `gh auth refresh -h github.com -s workflow` 或换用有权限的账号，再把模板放到 `.github/workflows/pages.yml` 推送。启用步骤：
-
-1. 使用具备 `workflow` scope 的凭据将模板推送到仓库默认分支的 `.github/workflows/pages.yml`。
-2. 在仓库 **Settings → Pages → Build and deployment** 将 Source 改为 **GitHub Actions**。
-3. 在 **Actions** 页手动运行一次 `巡览并发布到 GitHub Pages` 验证。
-4. 之后按 cron（UTC `0 0,4,12 * * *`，即北京时间 08:00 / 12:00 / 20:00）自动运行；也可随时 `workflow_dispatch` 手动触发。
-
-每次工作流都会：先运行测试，再安装 Chromium → 运行 `scripts/crawl.py` 抓取并写回近期文章 → 运行 `scripts/build_static.py` 生成 `dist/` → 上传并部署到 Pages。抓取健康站点低于 50% 时任务失败，不会用残缺数据覆盖线上版本。
+每次工作流都会：运行自动化测试 → 安装 Chromium → 运行 `scripts/crawl.py` 抓取并写回近期文章 → 运行 `scripts/build_static.py` 生成 `dist/` → 上传并部署到 Pages。抓取健康站点低于 50% 时任务失败，不会用残缺数据覆盖线上版本。页面中的 `api/articles` 等是每次部署时的最新构建快照，随定时任务更新。
 
 静态模式支持浏览、筛选、搜索、概览、农历、更新日志；不提供在线“巡览”按钮、管理后台和反馈提交（静态托管没有后端）。GitHub Pages 在中国大陆的访问速度与可用性请自行评估，可绑定自定义域名。
 
@@ -168,9 +161,9 @@ zuel-info-hub/
 │   └── admin.html            # 管理后台（仅动态模式）
 ├── static/
 │   └── vendor/marked.min.js  # 本地托管的 Markdown 渲染器
-├── .github/workflows/pages.yml  # 定时巡览并发布 GitHub Pages（需 workflow scope 推送）
+├── .github/workflows/pages.yml  # 已启用：定时巡览、测试并发布 GitHub Pages
 ├── deploy/
-│   └── github-pages-workflow.yml  # 工作流模板副本，便于无 workflow scope 的仓库取用
+│   └── github-pages-workflow.yml  # 同内容工作流模板副本，便于迁移或重新启用
 ├── tests/                    # pytest 自动化测试
 ├── data/
 │   ├── articles.json         # 文章缓存
