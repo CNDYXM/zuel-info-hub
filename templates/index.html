@@ -1,11 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>晓观潮 · 中南财经政法大学信息聚合</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 /* ══════════════════════════════════════════
    晓观潮 · 江南书斋美学
@@ -30,8 +28,12 @@
   --shadow-hover: 0 2px 12px rgba(26,26,26,0.06);
   --radius: 3px;
   --radius-pill: 20px;
-  --font-display: 'Noto Serif SC', 'Georgia', 'Times New Roman', serif;
-  --font-body: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, 'Times New Roman', serif;
+  --font-body: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --stale-bg: #fdf3e2;
+  --stale-border: #e4c595;
+  --stale-ink: #72502a;
+  --stale-accent: #a9651d;
 }
 
 [data-theme="dark"] {
@@ -50,6 +52,10 @@
   --border-light: transparent;
   --shadow: 0 1px 4px rgba(0,0,0,0.12);
   --shadow-hover: 0 2px 12px rgba(0,0,0,0.2);
+  --stale-bg: #33291e;
+  --stale-border: #5e4a32;
+  --stale-ink: #e6cda8;
+  --stale-accent: #e1aa61;
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -150,6 +156,35 @@ body {
   vertical-align: middle; margin-right: 6px;
 }
 
+/* ── 数据过期提示 ── */
+.stale-banner {
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 11px 32px;
+  background: var(--stale-bg);
+  border-bottom: 1px solid var(--stale-border);
+  color: var(--stale-ink);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.stale-banner.show { display: flex; }
+.stale-banner .stale-icon {
+  flex-shrink: 0;
+  width: 20px; height: 20px; margin-top: 2px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid currentColor; border-radius: 50%;
+  color: var(--stale-accent);
+  font-family: var(--font-display); font-size: 12px; font-weight: 700;
+}
+.stale-banner .stale-copy { max-width: 980px; }
+.stale-banner .stale-title {
+  margin-right: 8px;
+  color: var(--stale-accent);
+  font-family: var(--font-display); font-weight: 600; letter-spacing: 2px;
+}
+
 /* ── 工具栏 ── */
 .sticky-toolbar {
   position: sticky; top: 52px; z-index: 89;
@@ -162,10 +197,15 @@ body {
 }
 .cat-scroll {
   flex: 1;
+  min-width: 0;
   display: flex; gap: 8px; align-items: center;
   justify-content: flex-start;
   padding: 2px 0;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.cat-scroll::-webkit-scrollbar { display: none; }
 .cat-pill {
   background: var(--paper-card);
   padding: 5px 10px; border-radius: var(--radius-pill);
@@ -173,7 +213,7 @@ body {
   font-family: var(--font-display); letter-spacing: 0.5px;
   color: var(--ink-light); transition: all 0.2s;
   white-space: nowrap; border: none; box-shadow: var(--shadow);
-  flex-shrink: 1; min-width: 0;
+  flex-shrink: 0;
 }
 .cat-pill:hover { color: var(--ink); box-shadow: var(--shadow-hover); }
 .cat-pill.active {
@@ -276,6 +316,11 @@ body {
 .article-card:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+.article-card.is-unlinked { cursor: default; }
+.article-card.is-unlinked:hover {
+  box-shadow: var(--shadow);
+  transform: none;
 }
 .cat-pill:focus-visible, .src-btn:focus-visible, .btn-refresh:focus-visible {
   outline: 2px solid var(--gold-bright);
@@ -381,6 +426,13 @@ body {
 }
 .empty-state { text-align: center; padding: 80px 20px; color: var(--ink-faint); font-family: var(--font-display); }
 .empty-state .icon { font-size: 40px; margin-bottom: 10px; }
+.empty-state .empty-title { color: var(--ink-light); font-size: 16px; letter-spacing: 1px; margin-bottom: 6px; }
+.empty-state .empty-hint {
+  max-width: 480px; margin: 0 auto;
+  color: var(--ink-faint); font-family: var(--font-body);
+  font-size: 12px; line-height: 1.8; letter-spacing: 0;
+}
+.empty-state.stale-empty .empty-title { color: var(--stale-accent); }
 
 /* ── 悬浮按钮组 ── */
 .float-group {
@@ -455,6 +507,8 @@ body {
   .header h1 { font-size: 18px; letter-spacing: 3px; }
   .tagline { display: none; }
   .article-card .meta .visit-link { opacity: 1; }
+  .stale-banner { padding: 10px 16px; gap: 8px; font-size: 12px; }
+  .stale-banner .stale-title { display: block; margin-right: 0; }
 }
 </style>
 </head>
@@ -470,24 +524,34 @@ body {
     <div class="header-right">
       <span class="last-update" id="lastUpdate">加载中...</span>
       <button class="btn-icon" id="btnTheme" onclick="toggleTheme()" title="朝夕切换">🌙</button>
+      {% if not static_mode %}
       <button class="btn-refresh" id="btnRefresh" onclick="refreshData()">
         <span class="icon">↻</span> 巡览
       </button>
+      {% endif %}
     </div>
   </div>
 </header>
 
+<!-- 数据过期提示 -->
+<div class="stale-banner" id="staleBanner" role="status" aria-live="polite">
+  <span class="stale-icon" aria-hidden="true">!</span>
+  <p class="stale-copy"><strong class="stale-title">潮信未及</strong><span id="staleText"></span></p>
+</div>
+
+{% if not static_mode %}
 <!-- 刷新横幅 -->
 <div class="refresh-banner" id="refreshBanner">
   <span class="spinner-sm"></span><span id="refreshMsg">巡览中，诸站遍访需时，静候片刻...</span>
 </div>
+{% endif %}
 
 <!-- 工具栏 -->
 <div class="sticky-toolbar">
   <div class="filter-ribbon">
     <div class="cat-scroll" id="categoryList"></div>
     <div class="src-dropdown" id="srcDropdown">
-      <button class="src-btn" onclick="toggleSrcMenu()">🏷️ 来源</button>
+      <button class="src-btn" type="button" onclick="toggleSrcMenu()">🏷️ 来源</button>
       <div class="src-menu" id="srcMenu"></div>
     </div>
   </div>
@@ -539,11 +603,14 @@ body {
 
 <!-- 悬浮按钮组 -->
 <div class="float-group">
-  <a href="/changelog" class="float-btn" title="更新日志">📜 新章</a>
+  <a href="{{ changelog_url }}" class="float-btn" title="更新日志">📜 新章</a>
+  {% if not static_mode %}
   <a href="/admin" class="float-btn" title="后台管理">⚙️ 入阁</a>
   <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
+  {% endif %}
 </div>
 
+{% if not static_mode %}
 <!-- 建言弹窗 -->
 <div class="fb-modal" id="fbModal">
   <div class="fb-modal-inner">
@@ -557,16 +624,23 @@ body {
     <div class="fb-status" id="fbStatus"></div>
   </div>
 </div>
+{% endif %}
 
 <div class="zuel-tooltip" id="zuelTooltip"></div>
 
+<!-- SCRIPTS -->
 <script>
+const STATIC_MODE = {{ static_mode|tojson }};
+const API_BASE = {{ api_base|tojson }};
+
 // ── 全局状态 ──
-let allArticles = [];
+let rawArticles = [];
+let knownSources = [];
 let currentCategory = "";
 let currentSource = "";
 let isRefreshing = false;
 let refreshPollTimer = null;
+let dataMeta = { last_update: '', is_stale: false, age_hours: null, data_status: '' };
 
 // ── 深色模式 ──
 (function(){
@@ -574,7 +648,8 @@ let refreshPollTimer = null;
   const saved = localStorage.getItem('zuel-theme');
   const theme = saved || (h >= 17 || h < 6 ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', theme);
-  document.getElementById('btnTheme').textContent = theme === 'dark' ? '☀️' : '🌙';
+  const btn = document.getElementById('btnTheme');
+  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
 })();
 function toggleTheme(){
   const html = document.documentElement;
@@ -582,7 +657,8 @@ function toggleTheme(){
   const next = cur === 'dark' ? 'light' : 'dark';
   html.setAttribute('data-theme', next);
   localStorage.setItem('zuel-theme', next);
-  document.getElementById('btnTheme').textContent = next === 'dark' ? '☀️' : '🌙';
+  const btn = document.getElementById('btnTheme');
+  if (btn) btn.textContent = next === 'dark' ? '☀️' : '🌙';
 }
 
 // ── 图标 ──
@@ -596,7 +672,7 @@ function getTagClass(cat){
 }
 function formatDate(ds){
   if(!ds) return ""; if(ds==="近日") return "近日";
-  const d = ds.replace(/\//g,"-");
+  const d = String(ds).replace(/\//g,"-");
   if(/^\d{4}-\d{2}-\d{2}$/.test(d)){
     const n = new Date();
     const today = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
@@ -606,214 +682,527 @@ function formatDate(ds){
     var p = d.split("-");
     return p[0]+"年"+parseInt(p[1])+"月"+parseInt(p[2])+"日";
   }
-  return ds;
+  return d;
+}
+
+function getArticleCategory(article){
+  return article && article.category ? String(article.category) : '未分类';
 }
 
 var _toastTimer = null;
 function showToast(msg, type, duration){
   var t = document.getElementById('toast');
-  t.textContent = msg; t.className = 'toast show' + (type ? ' ' + type : '');
+  if(!t) return;
+  t.textContent = msg == null ? '' : String(msg);
+  t.className = 'toast show' + (type ? ' ' + type : '');
   if (_toastTimer) clearTimeout(_toastTimer);
   _toastTimer = setTimeout(function(){t.classList.remove('show')}, duration || 3000);
 }
 
-// ── 加载文章 ──
-async function loadArticles(){
-  document.getElementById('articleList').innerHTML = '<div class="loading"><div class="spinner"></div>展卷中...</div>';
-  try {
-    const p = new URLSearchParams();
-    if(currentCategory) p.set('category', currentCategory);
-    if(currentSource) p.set('source', currentSource);
-    const s = document.getElementById('searchInput').value.trim();
-    if(s) p.set('search', s);
-    const r = await fetch('/api/articles?'+p);
-    const d = await r.json();
-    allArticles = d.articles;
-    renderArticles(d);
-    document.getElementById('lastUpdate').textContent = '巡于 '+(d.last_update||'未知').replace(/-/g,'.');
-  } catch(e){
-    document.getElementById('articleList').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div>残卷难展</div>';
+// ── 原文链接校验 ──
+function getSafeUrl(rawUrl){
+  if(typeof rawUrl !== 'string') return null;
+  const candidate = rawUrl.trim();
+  if(!candidate) return null;
+  try{
+    const parsed = new URL(candidate, location.href);
+    if(parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if(host !== 'zuel.edu.cn' && !host.endsWith('.zuel.edu.cn')) return null;
+    return parsed.href;
+  }catch(e){
+    return null;
   }
 }
 
-function renderArticles(data){
+function openArticle(url){
+  const safeUrl = getSafeUrl(url);
+  if(!safeUrl) return;
+  window.open(safeUrl, '_blank', 'noopener,noreferrer');
+}
+
+// ── 全量加载 ──
+function renderLoadingState(){
   const list = document.getElementById('articleList');
-  const arts = data.articles;
-  if(!arts||!arts.length){
-    list.innerHTML = '<div class="empty-state"><div class="icon">🏮</div>简讯待巡</div>'; return;
-  }
-  list.innerHTML = arts.map(function(a){
-    return '<div class="article-card" onclick="window.open(\''+a.url+'\',\'_blank\')">'
-      +'<div class="title">'+esc(a.title)+'</div>'
-      +'<div class="meta">'
-        +'<span class="tag '+getTagClass(a.category)+'">'+getCategoryIcon(a.category)+' '+(a.category||'通知公告')+'</span>'
-        +'<span class="source">'+esc(a.source||'')+'</span>'
-        +'<span class="date">'+formatDate(a.date)+'</span>'
-        +'<a class="visit-link" href="'+a.url+'" target="_blank" onclick="event.stopPropagation()">展卷 →</a>'
-      +'</div></div>';
-  }).join('');
+  if(list) list.innerHTML = '<div class="loading"><div class="spinner"></div>展卷中...</div>';
 }
 
-function esc(s){ return String(s).replace(/[&<>"]/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m];}); }
-
-// ── 加载统计 ──
-async function loadCategories(){
-  try {
-    const p = new URLSearchParams();
-    if(currentSource) p.set('source', currentSource);
-    const r = await fetch('/api/stats'+(p.toString()?'?'+p:''));
-    const s = await r.json();
-    const cc = document.getElementById('categoryList');
-    const cd = document.getElementById('categoryDist');
-    var counts = s.categories || {};
-    var cats = Object.keys(counts).filter(function(c){return counts[c]>0;}).sort(function(a,b){
-      if (a === '其他资讯') return 1;
-      if (b === '其他资讯') return -1;
-      return counts[b]-counts[a];
-    });
-    var ch='<button class="cat-pill'+(currentCategory?'':' active')+'" data-category="" onclick="filterByCategory(this,\'\')">全部<span class="count">'+s.total+'</span></button>';
-    var dh='';
-    cats.forEach(function(cat){
-      var cnt = counts[cat];
-      var pct = s.total>0 ? Math.round(cnt/s.total*100) : 0;
-      ch += '<button class="cat-pill" data-category="'+cat+'" onclick="filterByCategory(this,\''+cat+'\')">'+getCategoryIcon(cat)+' '+cat+' <span class="count">'+cnt+'</span></button>';
-      dh += '<div class="stat-item"><span class="label">'+getCategoryIcon(cat)+' '+cat+'</span><span class="value">'+cnt+' ('+pct+'%)</span></div>';
-    });
-    cc.innerHTML = ch;
-    cd.innerHTML = dh;
-    var ca = document.getElementById('countAll'); if(ca) ca.textContent = s.total;
-    var now = new Date();
-    var m = now.getMonth()+1, d = now.getDate();
-    var dateStr = now.getFullYear()+'.'+(m<10?'0':'')+m+'.'+(d<10?'0':'')+d;
-    document.getElementById('statDate').textContent = dateStr;
-    function tryLunarAPI(n){
-      if(n<=0){
-        document.getElementById('statLunar').textContent = getLunar(now.getFullYear(),m,d) + (getJieqi(m,d)?' · '+getJieqi(m,d):'');
-        return;
-      }
-      var apiUrl = 'https://cn.apihz.cn/api/time/getzdday.php?id=10017827&key=658c5104889d7b1fd033972b12ec1285&nian='+now.getFullYear()+'&yue='+(now.getMonth()+1)+'&ri='+now.getDate();
-      fetch(apiUrl)
-        .then(function(r){return r.json()}).then(function(ld){
-          if(ld.code==200){
-            var fest = formatFestivals(ld.jieqi, ld.JIEQICN, ld.jieri);
-            document.getElementById('statDate').textContent = dateStr + fest.solarExtra;
-            document.getElementById('statLunar').textContent = ld.nyue+ld.nri+fest.lunarExtra;
-          } else { tryLunarAPI(n-1); }
-        }).catch(function(){ tryLunarAPI(n-1); });
-    }
-    tryLunarAPI(5);
-    var t = getTide(s.total);
-    document.getElementById('statTide').innerHTML = t.icon+' '+t.level;
-    document.getElementById('statTide').style.color = t.color;
-    document.getElementById('distTotal').textContent = s.total;
-    document.getElementById('distCats').textContent = Object.keys(s.categories||{}).length;
-    loadSources();
-  }catch(e){}
+function renderLoadError(){
+  const list = document.getElementById('articleList');
+  if(list) list.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div>残卷难展</div>';
 }
 
 async function loadSources(){
-  try {
-    const r = await fetch('/api/sources');
-    const ss = await r.json();
+  try{
+    const r = await fetch(`${API_BASE}/sources`);
+    if(!r.ok) throw new Error('sources request failed');
+    const data = await r.json();
+    const groups = Array.isArray(data) ? {sources: data} : (data && typeof data === 'object' ? data : {});
     const all = new Set();
-    Object.values(ss).forEach(function(arr){arr.forEach(function(s){all.add(s)})});
-    document.getElementById('srcMenu').innerHTML = Array.from(all).map(function(s){
-      return '<button class="src-item'+(currentSource===s?' active':'')+'" onclick="filterBySource(\''+s.replace(/'/g,"\\'")+'\')">'+s+'</button>';
-    }).join('');
-  }catch(e){}
+    Object.keys(groups).forEach(function(key){
+      const arr = groups[key];
+      if(Array.isArray(arr)){
+        arr.forEach(function(name){
+          if(typeof name === 'string' && name) all.add(name);
+        });
+      }
+    });
+    knownSources = Array.from(all);
+    renderSourceMenu();
+  }catch(e){
+    if(!knownSources.length) renderSourceMenu();
+  }
 }
 
-// ── 筛选 ──
+function renderSourceMenu(){
+  const menu = document.getElementById('srcMenu');
+  if(!menu) return;
+  const frag = document.createDocumentFragment();
+  knownSources.forEach(function(name){
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'src-item' + (currentSource === name ? ' active' : '');
+    btn.textContent = name;
+    btn.dataset.source = name;
+    btn.addEventListener('click', function(){ filterBySource(name); });
+    frag.appendChild(btn);
+  });
+  menu.replaceChildren(frag);
+}
+
+async function loadAllData(){
+  renderLoadingState();
+  try{
+    const [d] = await Promise.all([
+      fetch(`${API_BASE}/articles`).then(function(r){
+        if(!r.ok) throw new Error('articles request failed');
+        return r.json();
+      }),
+      loadSources()
+    ]);
+    rawArticles = d && Array.isArray(d.articles) ? d.articles : [];
+    dataMeta = {
+      last_update: d && d.last_update ? String(d.last_update) : '',
+      is_stale: Boolean(d && d.is_stale),
+      age_hours: d && d.age_hours != null ? d.age_hours : null,
+      data_status: d && d.data_status ? String(d.data_status) : ''
+    };
+    updateDataStatus();
+    renderAll();
+  }catch(e){
+    renderLoadError();
+  }
+}
+
+function formatLastUpdate(lastUpdate){
+  if(!lastUpdate) return '尚未巡览';
+  return String(lastUpdate).replace(/-/g,'.');
+}
+
+function updateDataStatus(){
+  const last = document.getElementById('lastUpdate');
+  if(last){
+    last.textContent = dataMeta.last_update ? '巡于 ' + formatLastUpdate(dataMeta.last_update) : '尚未巡览';
+  }
+  const banner = document.getElementById('staleBanner');
+  if(!banner) return;
+  if(dataMeta.is_stale){
+    const staleText = document.getElementById('staleText');
+    if(staleText){
+      const when = '上次巡览：' + formatLastUpdate(dataMeta.last_update) + '。';
+      const advice = STATIC_MODE
+        ? '请稍候自动巡览，或稍后再来览潮。'
+        : '可点「巡览」手动刷新，或稍候自动巡览。';
+      staleText.textContent = when + '数据可能尚不完整，正在等候巡览补全；' + advice;
+    }
+    banner.classList.add('show');
+  }else{
+    banner.classList.remove('show');
+  }
+}
+
+// ── 本地筛选与统计 ──
+function getSearchTerm(){
+  const input = document.getElementById('searchInput');
+  return input && typeof input.value === 'string' ? input.value.trim().toLowerCase() : '';
+}
+
+function filterArticles(){
+  const q = getSearchTerm();
+  return rawArticles.filter(function(a){
+    if(!a || typeof a !== 'object') return false;
+    if(currentSource && a.source !== currentSource) return false;
+    if(currentCategory && getArticleCategory(a) !== currentCategory) return false;
+    if(q){
+      const title = a.title == null ? '' : String(a.title).toLowerCase();
+      const source = a.source == null ? '' : String(a.source).toLowerCase();
+      if(title.indexOf(q) === -1 && source.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+}
+
+function renderAll(){
+  renderStats();
+  renderArticles();
+}
+
+function renderStats(){
+  const scoped = rawArticles.filter(function(a){
+    return a && typeof a === 'object' && (!currentSource || a.source === currentSource);
+  });
+  const total = scoped.length;
+  const counts = Object.create(null);
+  scoped.forEach(function(a){
+    const cat = getArticleCategory(a);
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+  const cats = Object.keys(counts).filter(function(c){return counts[c] > 0;}).sort(function(a,b){
+    if (a === '其他资讯') return 1;
+    if (b === '其他资讯') return -1;
+    return counts[b]-counts[a];
+  });
+
+  const categoryList = document.getElementById('categoryList');
+  if(categoryList){
+    const frag = document.createDocumentFragment();
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'cat-pill' + (!currentCategory ? ' active' : '');
+    allBtn.dataset.category = '';
+    allBtn.textContent = '全部';
+    const allCount = document.createElement('span');
+    allCount.className = 'count';
+    allCount.textContent = String(total);
+    allBtn.appendChild(allCount);
+    allBtn.addEventListener('click', function(){ filterByCategory(allBtn, ''); });
+    frag.appendChild(allBtn);
+
+    cats.forEach(function(cat){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cat-pill' + (currentCategory === cat ? ' active' : '');
+      btn.dataset.category = cat;
+      btn.textContent = getCategoryIcon(cat) + ' ' + cat + ' ';
+      const cnt = document.createElement('span');
+      cnt.className = 'count';
+      cnt.textContent = String(counts[cat]);
+      btn.appendChild(cnt);
+      btn.addEventListener('click', function(){ filterByCategory(btn, cat); });
+      frag.appendChild(btn);
+    });
+    categoryList.replaceChildren(frag);
+  }
+
+  const categoryDist = document.getElementById('categoryDist');
+  if(categoryDist){
+    const frag = document.createDocumentFragment();
+    cats.forEach(function(cat){
+      const cnt = counts[cat];
+      const pct = total > 0 ? Math.round(cnt / total * 100) : 0;
+      const row = document.createElement('div');
+      row.className = 'stat-item';
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = getCategoryIcon(cat) + ' ' + cat;
+      const value = document.createElement('span');
+      value.className = 'value';
+      value.textContent = cnt + ' (' + pct + '%)';
+      row.appendChild(label);
+      row.appendChild(value);
+      frag.appendChild(row);
+    });
+    categoryDist.replaceChildren(frag);
+  }
+
+  const distTotal = document.getElementById('distTotal');
+  if(distTotal) distTotal.textContent = String(total);
+  const distCats = document.getElementById('distCats');
+  if(distCats) distCats.textContent = String(cats.length);
+
+  const tide = getTide(total);
+  const statTide = document.getElementById('statTide');
+  if(statTide){
+    statTide.textContent = tide.icon + ' ' + tide.level;
+    statTide.style.color = tide.color;
+  }
+}
+
+function renderEmptyState(list){
+  const stale = Boolean(dataMeta.is_stale);
+  const box = document.createElement('div');
+  box.className = 'empty-state' + (stale ? ' stale-empty' : '');
+  const icon = document.createElement('div');
+  icon.className = 'icon';
+  icon.textContent = '🏮';
+  const title = document.createElement('div');
+  title.className = 'empty-title';
+  const hint = document.createElement('div');
+  hint.className = 'empty-hint';
+  if(stale){
+    title.textContent = '潮信未及，卷帙待全';
+    hint.textContent = '数据可能尚不完整，当前筛选下暂无可见简讯，并不代表确无通知；请稍后再览。';
+  }else if(rawArticles.length === 0){
+    title.textContent = '简讯待巡';
+    hint.textContent = '近期尚无汇总简讯，且待巡览。';
+  }else{
+    title.textContent = '未觅得相符简讯';
+    hint.textContent = '可更换关键词，或清除筛选后再览。';
+  }
+  box.appendChild(icon);
+  box.appendChild(title);
+  box.appendChild(hint);
+  list.replaceChildren(box);
+}
+
+function renderArticles(){
+  const list = document.getElementById('articleList');
+  if(!list) return;
+  const arts = filterArticles();
+  if(!arts.length){
+    renderEmptyState(list);
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  arts.forEach(function(a){
+    const cat = getArticleCategory(a);
+    const card = document.createElement('div');
+    card.className = 'article-card';
+
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = a.title == null ? '' : String(a.title);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + getTagClass(cat);
+    tag.textContent = getCategoryIcon(cat) + ' ' + cat;
+    meta.appendChild(tag);
+
+    const source = document.createElement('span');
+    source.className = 'source';
+    source.textContent = a.source == null ? '' : String(a.source);
+    meta.appendChild(source);
+
+    const date = document.createElement('span');
+    date.className = 'date';
+    date.textContent = formatDate(a.date);
+    meta.appendChild(date);
+
+    const safeUrl = getSafeUrl(a.url);
+    if(safeUrl){
+      card.tabIndex = 0;
+      card.setAttribute('role', 'link');
+      card.addEventListener('click', function(){ openArticle(safeUrl); });
+      card.addEventListener('keydown', function(e){
+        if(e.target !== card) return;
+        if(e.key === 'Enter' || e.key === ' ' || e.key === 'Space' || e.key === 'Spacebar'){
+          e.preventDefault();
+          openArticle(safeUrl);
+        }
+      });
+      const link = document.createElement('a');
+      link.className = 'visit-link';
+      link.href = safeUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = '展卷 →';
+      link.addEventListener('click', function(e){ e.stopPropagation(); });
+      meta.appendChild(link);
+    }else{
+      card.classList.add('is-unlinked');
+    }
+
+    card.appendChild(title);
+    card.appendChild(meta);
+    frag.appendChild(card);
+  });
+  list.replaceChildren(frag);
+}
+
 function updateActiveFilters(){
-  var c = document.getElementById('activeFilters');
-  var ca = document.getElementById('chipCategory');
-  var cs = document.getElementById('chipSource');
-  var show = false;
-  if(currentCategory){ ca.textContent = getCategoryIcon(currentCategory)+' '+currentCategory; ca.style.display='inline-block'; show=true; }
-  else{ ca.style.display='none'; }
-  if(currentSource){ cs.textContent = '📌 '+currentSource; cs.style.display='inline-block'; show=true; }
-  else{ cs.style.display='none'; }
-  c.style.display = show?'flex':'none';
+  const wrap = document.getElementById('activeFilters');
+  const ca = document.getElementById('chipCategory');
+  const cs = document.getElementById('chipSource');
+  if(!wrap || !ca || !cs) return;
+  let show = false;
+  if(currentCategory){
+    ca.textContent = getCategoryIcon(currentCategory) + ' ' + currentCategory;
+    ca.style.display = 'inline-block';
+    show = true;
+  }else{
+    ca.style.display = 'none';
+  }
+  if(currentSource){
+    cs.textContent = '📌 ' + currentSource;
+    cs.style.display = 'inline-block';
+    show = true;
+  }else{
+    cs.style.display = 'none';
+  }
+  wrap.style.display = show ? 'flex' : 'none';
 }
 
 function filterByCategory(btn, cat){
-  if(cat===''){
-    document.querySelectorAll('.cat-pill').forEach(function(b){b.classList.remove('active')});
-    btn.classList.add('active'); currentCategory=''; updateActiveFilters(); loadArticles(); return;
-  }
-  if(currentCategory===cat){
-    btn.classList.remove('active'); currentCategory='';
-    var ab = document.querySelector('.cat-pill[data-category=""]');
-    if(ab) ab.classList.add('active');
-    updateActiveFilters(); loadArticles(); return;
-  }
-  document.querySelectorAll('.cat-pill').forEach(function(b){b.classList.remove('active')});
-  btn.classList.add('active'); currentCategory=cat; updateActiveFilters(); loadArticles();
+  cat = cat || '';
+  if(cat === '' || currentCategory === cat) currentCategory = '';
+  else currentCategory = cat;
+  updateActiveFilters();
+  renderStats();
+  renderArticles();
 }
 
-function toggleSrcMenu(){ document.getElementById('srcMenu').classList.toggle('show'); }
+function toggleSrcMenu(){
+  const menu = document.getElementById('srcMenu');
+  if(menu) menu.classList.toggle('show');
+}
 
 function filterBySource(source){
-  if(currentSource===source){
-    currentSource=''; document.getElementById('srcMenu').classList.remove('show');
-    document.querySelector('.src-btn').classList.remove('active');
-    updateActiveFilters(); loadArticles(); loadCategories(); return;
-  }
-  currentSource=source; document.getElementById('srcMenu').classList.remove('show');
-  document.querySelector('.src-btn').classList.add('active');
-  updateActiveFilters(); loadArticles(); loadCategories();
+  if(currentSource === source) currentSource = '';
+  else currentSource = source;
+  const menu = document.getElementById('srcMenu');
+  if(menu) menu.classList.remove('show');
+  const srcBtn = document.querySelector('.src-btn');
+  if(srcBtn) srcBtn.classList.toggle('active', Boolean(currentSource));
+  document.querySelectorAll('.src-item').forEach(function(btn){
+    btn.classList.toggle('active', btn.dataset.source === currentSource);
+  });
+  updateActiveFilters();
+  renderStats();
+  renderArticles();
 }
 
 function clearFilters(){
-  document.querySelectorAll('.cat-pill').forEach(function(b){b.classList.remove('active')});
-  var ab = document.querySelector('.cat-pill[data-category=""]');
-  if(ab) ab.classList.add('active');
-  currentCategory=''; currentSource='';
-  document.querySelector('.src-btn').classList.remove('active');
-  updateActiveFilters(); loadArticles(); loadCategories();
+  currentCategory = '';
+  currentSource = '';
+  const srcBtn = document.querySelector('.src-btn');
+  if(srcBtn) srcBtn.classList.remove('active');
+  document.querySelectorAll('.src-item').forEach(function(btn){ btn.classList.remove('active'); });
+  updateActiveFilters();
+  renderStats();
+  renderArticles();
 }
-document.addEventListener('click',function(e){
-  if(!e.target.closest('.src-dropdown')) document.getElementById('srcMenu').classList.remove('show');
+
+document.addEventListener('click', function(e){
+  const menu = document.getElementById('srcMenu');
+  if(!menu) return;
+  if(!e.target || typeof e.target.closest !== 'function' || !e.target.closest('.src-dropdown')){
+    menu.classList.remove('show');
+  }
 });
 
 // ── 搜索 ──
 var searchTimer;
-function debounceSearch(){ clearTimeout(searchTimer); searchTimer = setTimeout(loadArticles, 300); }
+function debounceSearch(){
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){ renderArticles(); }, 300);
+}
 
-// ── 刷新 ──
+// ── 手动巡览（仅动态模式） ──
 var _refreshStartTime = 0;
 function fmtElapsed(sec) {
   if (sec < 60) return sec + '秒';
   var m = Math.floor(sec / 60), s = Math.round(sec % 60);
   return m + '分' + s + '秒';
 }
-async function refreshData(){
-  if(isRefreshing){ showToast('巡览中，请稍候...','warning'); return; }
-  var btn = document.getElementById('btnRefresh');
-  var banner = document.getElementById('refreshBanner');
-  btn.disabled = true; btn.classList.add('spinning'); banner.classList.add('show');
-  try {
-    var r = await fetch('/api/refresh',{method:'POST'});
-    var d = await r.json();
-    if(d.status==='busy'){ showToast('巡览中，请稍候...','warning'); btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show'); return; }
-    isRefreshing = true;
-    _refreshStartTime = Date.now();
-    showToast('诸站巡览中，约需片刻...','warning');
-    refreshPollTimer = setInterval(async function(){
-      var r = await fetch('/api/refresh-status'); var d = await r.json();
-      if(!d.is_refreshing){ clearInterval(refreshPollTimer); isRefreshing=false; btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show');
-        var s = d.summary||{};
-        var elapsed = _refreshStartTime ? fmtElapsed((Date.now()-_refreshStartTime)/1000) : '';
-        var msg = '巡毕';
-        if(s.added!=null) msg += ' · 迎新'+s.added;
-        if(s.deleted!=null&&s.deleted>0) msg += ' · 除旧'+s.deleted;
-        msg += ' · 今存'+s.total;
-        if (elapsed) msg += ' · 耗' + elapsed;
-        showToast(msg, '', 8000); loadArticles(); loadCategories(); }
-    },2000);
-  }catch(e){
-    showToast('巡览有阻','error'); isRefreshing=false; btn.disabled=false; btn.classList.remove('spinning'); banner.classList.remove('show');
+
+function restoreRefreshUI(){
+  const btn = document.getElementById('btnRefresh');
+  if(btn){
+    btn.disabled = false;
+    btn.classList.remove('spinning');
   }
+  const banner = document.getElementById('refreshBanner');
+  if(banner) banner.classList.remove('show');
+}
+
+function finishRefresh(){
+  if(refreshPollTimer){
+    clearTimeout(refreshPollTimer);
+    refreshPollTimer = null;
+  }
+  isRefreshing = false;
+  restoreRefreshUI();
+}
+
+function buildRefreshSummaryMessage(summary, elapsed){
+  const s = summary || {};
+  if(s.ok === false){
+    let msg = s.error || '巡览有阻，已保留上次缓存';
+    if(s.total != null) msg += ' · 今存' + s.total;
+    return { type: 'error', msg: msg };
+  }
+  let msg = '巡毕';
+  if(s.added != null) msg += ' · 迎新' + s.added;
+  if(s.deleted != null && s.deleted > 0) msg += ' · 除旧' + s.deleted;
+  if(s.total != null) msg += ' · 今存' + s.total;
+  if(elapsed) msg += ' · 耗' + elapsed;
+  return { type: '', msg: msg };
+}
+
+async function refreshData(){
+  if(STATIC_MODE) return;
+  if(isRefreshing){ showToast('巡览中，请稍候...','warning'); return; }
+  const btn = document.getElementById('btnRefresh');
+  if(!btn) return;
+  const banner = document.getElementById('refreshBanner');
+  btn.disabled = true;
+  btn.classList.add('spinning');
+  if(banner) banner.classList.add('show');
+  try{
+    const r = await fetch(`${API_BASE}/refresh`, {method:'POST'});
+    let d = null;
+    try{ d = await r.json(); }catch(parseError){ d = null; }
+    if(d && d.status === 'started'){
+      isRefreshing = true;
+      _refreshStartTime = Date.now();
+      showToast('诸站巡览中，约需片刻...','warning');
+      refreshPollTimer = setTimeout(pollRefreshStatus, 2000);
+      return;
+    }
+    restoreRefreshUI();
+    if(d && d.status === 'busy'){
+      showToast(d.message || '巡览中，请稍候...','warning');
+    }else if(d && d.status === 'cooldown'){
+      showToast(d.message || '巡览正酣，请稍候再试','warning');
+    }else{
+      showToast((d && d.message) || '巡览有阻','error');
+    }
+  }catch(e){
+    restoreRefreshUI();
+    showToast('巡览有阻','error');
+  }
+}
+
+async function pollRefreshStatus(){
+  refreshPollTimer = null;
+  if(!isRefreshing) return;
+  let d;
+  try{
+    const r = await fetch(`${API_BASE}/refresh-status`);
+    if(!r.ok) throw new Error('refresh-status request failed');
+    d = await r.json();
+    if(!d || typeof d !== 'object') throw new Error('invalid refresh status');
+  }catch(e){
+    if(isRefreshing){
+      finishRefresh();
+      showToast('巡览有阻','error');
+    }
+    return;
+  }
+  if(!isRefreshing) return;
+  if(d.is_refreshing){
+    refreshPollTimer = setTimeout(pollRefreshStatus, 2000);
+    return;
+  }
+  finishRefresh();
+  const elapsed = _refreshStartTime ? fmtElapsed((Date.now() - _refreshStartTime) / 1000) : '';
+  const notice = buildRefreshSummaryMessage(d.summary || {}, elapsed);
+  showToast(notice.msg, notice.type, 8000);
+  await loadAllData();
 }
 
 // ── 节日系统 ──
@@ -863,16 +1252,25 @@ function lunarLeapMonth(y){ var d=lunarInfo[y-1900]&0xf; return d?d:0; }
 function lunarLeapDays(y){ if(lunarLeapMonth(y)) return (lunarInfo[y-1900]&0x10000)?30:29; return 0; }
 function monthDays(y,m){ return (lunarInfo[y-1900]&(0x10000>>m))?30:29; }
 function getLunar(y,m,d){
-  var base=new Date(1900,0,31), offset=Math.floor((new Date(y,m-1,d)-base)/86400000);
-  var ly=1900,ld=0,lm,leap=false,daysInYear=lunarYearDays(ly);
-  while(offset>=daysInYear){ offset-=daysInYear; ly++; daysInYear=lunarYearDays(ly); }
-  var leapM=lunarLeapMonth(ly), isLeap=false;
-  for(lm=1;lm<=12&&offset>0;lm++){
-    if(leapM&&lm===leapM+1&&!isLeap){ lm--; isLeap=true; ld=lunarLeapDays(ly); }
-    else{ ld=monthDays(ly,lm); isLeap=false; }
-    if(offset>=ld) offset-=ld; else break;
+  if(y<1900||y>2100||m<1||m>12||d<1||d>31) return '';
+  var base=Date.UTC(1900,0,31), target=Date.UTC(y,m-1,d), check=new Date(target);
+  if(check.getUTCFullYear()!==y||check.getUTCMonth()!==m-1||check.getUTCDate()!==d) return '';
+  var offset=Math.round((target-base)/86400000);
+  if(offset<0) return '';
+  var ly=1900,daysInYear=lunarYearDays(ly);
+  while(ly<2100 && offset>=daysInYear){ offset-=daysInYear; ly++; daysInYear=lunarYearDays(ly); }
+  if(offset>=daysInYear) return '';
+  var leapM=lunarLeapMonth(ly), lm=1, ld=0, isLeap=false;
+  for(lm=1;lm<=12;lm++){
+    if(leapM&&lm===leapM+1&&!isLeap){
+      lm--; isLeap=true; ld=lunarLeapDays(ly);
+    }else{
+      ld=monthDays(ly,lm); isLeap=false;
+    }
+    if(offset<ld) break;
+    offset-=ld;
   }
-  return lunarMonths[lm-1]+'月'+lunarDays[offset];
+  return (isLeap?'闰':'')+lunarMonths[lm-1]+'月'+lunarDays[offset];
 }
 // ── 节气 ──
 var jieqiNames = ['小寒','大寒','立春','雨水','惊蛰','春分','清明','谷雨','立夏','小满','芒种','夏至','小暑','大暑','立秋','处暑','白露','秋分','寒露','霜降','立冬','小雪','大雪','冬至'];
@@ -897,13 +1295,14 @@ function getTide(n){
   return {level:'小潮',icon:'🌊',color:'var(--ink-faint)'};
 }
 
+
 // ── 自定义悬浮框 ──
 (function(){
   var tip = document.createElement('div');
   tip.className = 'zuel-tooltip';
   document.body.appendChild(tip);
   document.addEventListener('mouseover',function(e){
-    var el = e.target.closest('[data-tooltip]');
+    var el = e.target && e.target.closest ? e.target.closest('[data-tooltip]') : null;
     if(!el){ tip.classList.remove('show'); return; }
     tip.textContent = el.getAttribute('data-tooltip');
     var r = el.getBoundingClientRect();
@@ -912,59 +1311,76 @@ function getTide(n){
     tip.classList.add('show');
   });
   document.addEventListener('mouseout',function(e){
-    if(e.target.closest('[data-tooltip]')) tip.classList.remove('show');
+    var el = e.target && e.target.closest ? e.target.closest('[data-tooltip]') : null;
+    if(el) tip.classList.remove('show');
   });
 })();
 
-// ── 反馈 ──
+// ── 建言（仅动态模式） ──
 function toggleFb(){
+  if(STATIC_MODE) return;
   var m = document.getElementById('fbModal');
+  if(!m) return;
   m.classList.toggle('show');
-  if(m.classList.contains('show')) document.getElementById('fbContent').focus();
+  if(m.classList.contains('show')){
+    var content = document.getElementById('fbContent');
+    if(content) content.focus();
+  }
 }
 function submitFb(){
-  var c = document.getElementById('fbContent').value.trim();
-  var ct = document.getElementById('fbContact').value.trim();
+  if(STATIC_MODE) return;
+  var contentEl = document.getElementById('fbContent');
+  var contactEl = document.getElementById('fbContact');
   var st = document.getElementById('fbStatus');
+  if(!contentEl || !contactEl || !st) return;
+  var c = contentEl.value.trim();
+  var ct = contactEl.value.trim();
   if(!c){ st.textContent='写点什么吧'; st.className='fb-status err'; return; }
   st.textContent='发送中...'; st.className='fb-status';
-  fetch('/api/feedback', {
+  fetch(API_BASE + '/feedback', {
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({content:c, contact:ct, page:window.location.pathname})
   }).then(function(r){return r.json()}).then(function(d){
     if(d.status==='ok'){
       st.textContent='✉️ 已收到，感谢反馈！'; st.className='fb-status ok';
-      document.getElementById('fbContent').value='';
-      document.getElementById('fbContact').value='';
-      setTimeout(function(){document.getElementById('fbModal').classList.remove('show')},2000);
-    } else { st.textContent='发送失败'; st.className='fb-status err'; }
+      contentEl.value='';
+      contactEl.value='';
+      setTimeout(function(){
+        var m = document.getElementById('fbModal');
+        if(m) m.classList.remove('show');
+      },2000);
+    } else {
+      st.textContent = (d && typeof d.message === 'string' && d.message) ? d.message : '发送失败';
+      st.className = 'fb-status err';
+    }
   }).catch(function(){ st.textContent='网络异常'; st.className='fb-status err'; });
 }
 
-// ── 启 ──
-(function initLunar(){
-  var n=new Date(),m=n.getMonth()+1,d=n.getDate();
-  var ds=n.getFullYear()+'.'+(m<10?'0':'')+m+'.'+(d<10?'0':'')+d;
-  document.getElementById('statDate').textContent = ds;
-  function tryLunarInit(n){
-    if(n<=0){ document.getElementById('statLunar').textContent = getLunar(n.getFullYear(),m,d)+(getJieqi(m,d)?' · '+getJieqi(m,d):''); return; }
-    fetch('https://cn.apihz.cn/api/time/getday.php?id=10017827&key=658c5104889d7b1fd033972b12ec1285')
-      .then(function(r){return r.json()}).then(function(ld){
-        if(ld.code==200){
-          var fest = formatFestivals(ld.jieqi, ld.JIEQICN, ld.jieri);
-          document.getElementById('statDate').textContent = ds + fest.solarExtra;
-          document.getElementById('statLunar').textContent = ld.nyue+ld.nri+fest.lunarExtra;
-        } else tryLunarInit(n-1);
-      }).catch(function(){ tryLunarInit(n-1); });
+// ── 本地农历与节气 ──
+function initLocalCalendar(){
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+  const dateStr = y + '.' + (m < 10 ? '0' : '') + m + '.' + (d < 10 ? '0' : '') + d;
+  const dateEl = document.getElementById('statDate');
+  const lunarEl = document.getElementById('statLunar');
+  if(dateEl) dateEl.textContent = dateStr;
+  if(lunarEl){
+    const lunar = getLunar(y, m, d);
+    const term = getJieqi(m, d);
+    lunarEl.textContent = (lunar || '农历待考') + (term ? ' · ' + term : '');
   }
-  tryLunarInit(5);
-  loadArticles();
-  loadCategories();
+}
+
+// ── 启 ──
+(function initPage(){
+  initLocalCalendar();
+  updateDataStatus();
+  loadAllData();
 })();
-document.addEventListener('visibilitychange',function(){ if(!document.hidden){ loadArticles(); loadCategories(); } });
+document.addEventListener('visibilitychange', function(){
+  if(!document.hidden && !isRefreshing) loadAllData();
+});
 </script>
 </body>
 </html>
-
-<!-- v1.2.0 build 20260617 -->

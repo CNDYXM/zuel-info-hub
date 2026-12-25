@@ -5,20 +5,35 @@
   2. 用 BeautifulSoup 解析渲染后的完整 HTML
   3. 反爬绕过：stealth 脚本隐藏自动化特征 + 合理 UA
   4. 6 路并发抓取，共享一个浏览器进程，独立 context 隔离
-  （适用于 ZUEL 新平台的 JS 加密反爬站点）
+  5. 抓取时拦截图片/媒体/字体/样式表，只保留解密与正文所需资源
+  （适用于 ZUEL 新平台的 JS 加密反爬站点；结果以结构化报告返回并带健康度保护）
 """
 
 import asyncio
-import json
 import os
 import re
-from datetime import datetime, timedelta
+import time
+from datetime import date, datetime, timedelta
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 
-from config import CLASSIFY_RULES, SITE_CAT_MAP
+from config import (
+    CLASSIFY_RULES,
+    SITE_CAT_MAP,
+    MIN_HEALTHY_SITE_RATIO,
+    CRAWL_DELAY_SECONDS,
+    RECENT_DAYS,
+)
+from storage import atomic_write_json, read_json
+from timeutils import (
+    now_local,
+    parse_article_date,
+    parse_first_seen,
+    is_recent_article,
+    recent_min_day,
+)
 
 # ── 链接过滤规则 ──
 
@@ -62,7 +77,8 @@ def is_recent_url(url):
     if m:
         try:
             d = datetime.strptime(f"{m.group(1)}-{m.group(2)}-{m.group(3)}", "%Y-%m-%d")
-            return d >= datetime.now() - timedelta(days=7)
+            # 与站点日期同为朴素日期，统一以北京时间的当天为基准
+            return d.date() >= now_local().date() - timedelta(days=RECENT_DAYS - 1)
         except ValueError:
             pass
     return True
@@ -122,6 +138,18 @@ def clean_title(title):
             if len(stripped) >= 5:
                 title = stripped
                 break
+
+    # 部分站点原始标题是“252026/12关于…”：上面剥掉数字日期后仍残留 /12、/6、-12、／12 等月份前缀。
+    # 仅接受 1-12 月且后接中文或中文引号/括号，避开 -12℃、-12.5%、-12号楼 等正常标题。
+    slash_month = (
+        r'^[/／\-－–—]\s*(?:0?[1-9]|1[0-2])(?!\d)\s*'
+        r'(?![号月日年届项个次元万栋楼室时点分秒%％℃])(?=[一-鿿“《〈【「『（(〔])'
+    )
+    m = re.match(slash_month, title)
+    if m:
+        stripped = title[m.end():].strip()
+        if len(stripped) >= 5:
+            title = stripped
 
     # ── 去尾部活动/正文元数据 ──
     # 某些站点在链接文本中拼接了时间地点或内容预览，如：
@@ -275,13 +303,96 @@ FALLBACK_LIST_PATHS = {
 # 并发控制
 MAX_CONCURRENT = 6
 
+# 图片/媒体/字体/样式表不参与正文抽取；document/script/xhr/fetch 必须放行，盾页才能解密
+BLOCKED_RESOURCE_TYPES = frozenset({"image", "media", "font", "stylesheet"})
 
-async def _crawl_one_async(name, url, cat, i, total, context):
-    """异步抓取单个站点"""
-    page = await context.new_page()
+# goto(load) 返回时部分站点的盾页尚未解密：轮询真实链接出现，再等一个很短的稳定期
+LINK_WAIT_TIMEOUT_MS = 7000
+LINK_WAIT_POLL_SECONDS = 0.08
+LINK_SETTLE_SECONDS = 0.18
+
+
+async def _route_handler(route):
     try:
-        await page.goto(url, wait_until="load", timeout=30000)
-        await page.wait_for_timeout(3000)
+        if route.request.resource_type in BLOCKED_RESOURCE_TYPES:
+            await route.abort()
+        else:
+            await route.continue_()
+    except Exception:
+        pass
+
+
+def _format_error(exc, limit=200):
+    text = str(exc).strip()
+    first = text.splitlines()[0].strip() if text else ""
+    msg = f"{type(exc).__name__}: {first}" if first else type(exc).__name__
+    return msg[:limit]
+
+
+async def _respect_crawl_delay(request_times, url):
+    """同一 host 的下一次导航请求距上次开始不足 CRAWL_DELAY_SECONDS 时先等待。"""
+    host = (urlparse(url).hostname or "").lower()
+    if not host or not CRAWL_DELAY_SECONDS or CRAWL_DELAY_SECONDS <= 0:
+        return
+    now = time.monotonic()
+    last = request_times.get(host)
+    if last is not None:
+        wait = CRAWL_DELAY_SECONDS - (now - last)
+        if wait > 0:
+            await asyncio.sleep(wait)
+    request_times[host] = time.monotonic()
+
+
+async def _wait_for_links(page, timeout_ms=LINK_WAIT_TIMEOUT_MS):
+    """轮询解密后的 a[href] 数量；超时后仍继续后续抽取。"""
+    deadline = time.monotonic() + timeout_ms / 1000.0
+    while True:
+        try:
+            count = await page.evaluate("document.querySelectorAll('a[href]').length")
+        except Exception:
+            return
+        if isinstance(count, (int, float)) and count >= 3:
+            await asyncio.sleep(LINK_SETTLE_SECONDS)
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        await asyncio.sleep(min(LINK_WAIT_POLL_SECONDS, remaining))
+
+
+async def _goto_and_wait(page, url, request_times, timeout_ms):
+    await _respect_crawl_delay(request_times, url)
+    await page.goto(url, wait_until="load", timeout=timeout_ms)
+    await _wait_for_links(page)
+
+
+def _site_failure(name, url, error):
+    return {
+        "name": name,
+        "url": url,
+        "ok": False,
+        "error": error,
+        "articles": [],
+        "fallback_errors": [],
+    }
+
+
+async def _crawl_one_async(name, url, cat, i, total, context, request_times=None):
+    """抓取单个站点；ok=True 且 articles=[] 表示加载成功但 0 条，ok=False 表示加载/解析异常。"""
+    if request_times is None:
+        request_times = {}
+    result = {
+        "name": name,
+        "url": url,
+        "ok": False,
+        "error": None,
+        "articles": [],
+        "fallback_errors": [],
+    }
+    page = None
+    try:
+        page = await context.new_page()
+        await _goto_and_wait(page, url, request_times, 30000)
 
         html = await page.content()
         soup = BeautifulSoup(html, "html.parser")
@@ -289,16 +400,15 @@ async def _crawl_one_async(name, url, cat, i, total, context):
 
         if len(articles) < 3 and name in FALLBACK_LIST_PATHS:
             for sub_path in FALLBACK_LIST_PATHS[name]:
+                sub_url = url.rstrip("/") + sub_path
                 try:
-                    sub_url = url.rstrip("/") + sub_path
-                    await page.goto(sub_url, wait_until="load", timeout=20000)
-                    await page.wait_for_timeout(2000)
+                    await _goto_and_wait(page, sub_url, request_times, 20000)
                     sub_html = await page.content()
                     sub_soup = BeautifulSoup(sub_html, "html.parser")
                     sub_arts = bs_extract_links(sub_soup, sub_url, name, cat)
                     articles.extend(sub_arts)
-                except Exception:
-                    pass
+                except Exception as e:
+                    result["fallback_errors"].append({"url": sub_url, "error": _format_error(e)})
                 if len(articles) >= 10:
                     break
 
@@ -309,166 +419,293 @@ async def _crawl_one_async(name, url, cat, i, total, context):
                 seen.add(a["url"])
                 deduped.append(a)
 
+        result["articles"] = deduped
+        result["ok"] = True
         print(f"  [{i}/{total}] {name} + {len(deduped)} 条")
-        return name, deduped
     except Exception as e:
-        msg = str(e).split("\n")[0][:120] if str(e) else type(e).__name__
+        msg = _format_error(e)
+        result["error"] = msg
+        result["articles"] = []
         print(f"  [{i}/{total}] {name} X {msg}")
-        return name, []
     finally:
-        try:
-            await page.close()
-        except Exception:
-            pass
+        if page is not None:
+            try:
+                await page.close()
+            except Exception:
+                pass
+    return result
+
+
+def _load_cached_articles(output_path):
+    try:
+        cached = read_json(output_path, default=[])
+    except Exception as e:
+        return [], f"旧缓存读取失败，已按无缓存处理：{_format_error(e)}"
+    if cached is None:
+        return [], None
+    if not isinstance(cached, list):
+        return [], f"旧缓存格式异常（期望列表，实际为 {type(cached).__name__}），已按无缓存处理"
+    if not all(isinstance(a, dict) for a in cached):
+        return [], "旧缓存包含非对象条目，已按无缓存处理"
+    return cached, None
+
+
+def _is_recent(article, now, days=RECENT_DAYS):
+    """有效日期交给共享函数；旧“近日”条目额外以 now 为基准校验 first_seen 窗口。"""
+    if article.get("date") == "近日":
+        first_seen = parse_first_seen(article.get("first_seen"))
+        if first_seen is None:
+            return False
+        return recent_min_day(now, days) <= first_seen.date() <= now.date() + timedelta(days=1)
+    return is_recent_article(article, now=now, days=days)
+
+
+def _article_day(article):
+    return parse_article_date(article.get("date")) or date.min
+
+
+def _merge_articles(site_results, old_articles, now):
+    now_iso = now.isoformat(timespec="seconds")
+    merged = {}
+
+    # 新抓条目：有效日期保留原字段；无日期/“近日”补 first_seen；过旧日期丢弃
+    for result in site_results:
+        for raw in result.get("articles", []):
+            if not raw.get("url"):
+                continue
+            a = dict(raw)
+            if parse_article_date(a.get("date")) is None:
+                a["date"] = "近日"
+                a["first_seen"] = now_iso
+            elif not _is_recent(a, now):
+                continue
+            a["category"] = classify(a.get("title", ""), a["url"], a.get("source", "")) or "其他资讯"
+            merged[a["url"]] = a
+
+    # 旧缓存：新抓同 URL 优先；有效日期按近 N 个自然日过滤，旧“近日”必须有窗口内 first_seen
+    for raw in old_articles:
+        url = raw.get("url")
+        if not url or url in merged:
+            continue
+        a = dict(raw)
+        if not _is_recent(a, now):
+            continue
+        title = a.get("title", "")
+        if not title or not is_article(url, title):
+            continue
+        c = classify(title, url, a.get("source", ""))
+        if c:
+            a["category"] = c
+        merged[url] = a
+
+    # 同标题只留日期最新的一条；同日保留先出现的（新抓优先于旧缓存）
+    deduped = {}
+    for a in merged.values():
+        norm_title = " ".join(a.get("title", "").strip().split())
+        if not norm_title:
+            continue
+        if norm_title not in deduped:
+            deduped[norm_title] = a
+            continue
+        if _article_day(a) > _article_day(deduped[norm_title]):
+            deduped[norm_title] = a
+
+    # 写盘前最后一次时效过滤；日期倒序，“近日”排最后
+    final = [a for a in deduped.values() if _is_recent(a, now)]
+    final.sort(key=_article_day, reverse=True)
+    return final
+
+
+def _finalize_crawl(sources, site_results, output_path, now, started_at):
+    """统计、合并、健康判定并写盘。
+
+    raw_count=各站原始去重条数之和；merged_count=新旧合并去重过滤后的候选数；
+    total=成功写入时为最终条数，否则为旧缓存原始条数（无缓存/损坏为 0）。
+    added/deleted 仅在成功写入时按新旧 URL 集合计算，否则为 0。
+    """
+    sites_total = len(sources)
+    old_articles, cache_error = _load_cached_articles(output_path)
+    old_count = len(old_articles)
+
+    sites_failed = [
+        {"name": r["name"], "error": r.get("error") or "未知错误"}
+        for r in site_results
+        if not r.get("ok")
+    ]
+    sites_empty = [r["name"] for r in site_results if r.get("ok") and not r.get("articles")]
+    sites_with_articles = sum(1 for r in site_results if r.get("ok") and r.get("articles"))
+    raw_count = sum(len(r.get("articles") or []) for r in site_results)
+    final_articles = _merge_articles(site_results, old_articles, now)
+    merged_count = len(final_articles)
+
+    report = {
+        "ok": False,
+        "wrote": False,
+        "processed_at": now_local().isoformat(timespec="seconds"),
+        "elapsed_seconds": round(time.monotonic() - started_at, 2),
+        "sites_total": sites_total,
+        "sites_with_articles": sites_with_articles,
+        "sites_failed": sites_failed,
+        "sites_empty": sites_empty,
+        "raw_count": raw_count,
+        "merged_count": merged_count,
+        "total": old_count,
+        "error": None,
+        "added": 0,
+        "deleted": 0,
+        "cache_error": cache_error,
+        "site_results": [
+            {
+                "name": r["name"],
+                "ok": bool(r.get("ok")),
+                "count": len(r.get("articles") or []),
+                "error": r.get("error"),
+                "fallback_errors": r.get("fallback_errors") or [],
+            }
+            for r in site_results
+        ],
+    }
+
+    ratio = sites_with_articles / sites_total if sites_total else 0.0
+    healthy = sites_total > 0 and ratio >= MIN_HEALTHY_SITE_RATIO and merged_count > 0
+    if not healthy:
+        reasons = []
+        if sites_total == 0:
+            reasons.append("站点列表为空")
+        else:
+            if ratio < MIN_HEALTHY_SITE_RATIO:
+                reasons.append(
+                    f"有文章站点 {sites_with_articles}/{sites_total}（{ratio:.0%}）"
+                    f"低于健康阈值 {MIN_HEALTHY_SITE_RATIO:.0%}"
+                )
+            if merged_count == 0:
+                reasons.append(f"近 {RECENT_DAYS} 个自然日合并结果为空")
+        if cache_error:
+            reasons.append(cache_error)
+        report["error"] = "；".join(reasons) + "。已保留上次缓存，未覆盖输出文件。"
+        report["elapsed_seconds"] = round(time.monotonic() - started_at, 2)
+        print(f"\n! 抓取结果未写入：{report['error']}")
+        return report
+
+    try:
+        atomic_write_json(output_path, final_articles, indent=2)
+    except Exception as e:
+        report["error"] = f"写入输出文件失败：{_format_error(e)}。已保留上次缓存，未覆盖输出文件。"
+        report["elapsed_seconds"] = round(time.monotonic() - started_at, 2)
+        print(f"\n! 写入失败：{report['error']}")
+        return report
+
+    old_urls = {a.get("url") for a in old_articles if a.get("url")}
+    new_urls = {a["url"] for a in final_articles}
+    report["wrote"] = True
+    report["ok"] = True
+    report["total"] = len(final_articles)
+    report["added"] = len(new_urls - old_urls)
+    report["deleted"] = len(old_urls - new_urls)
+    report["elapsed_seconds"] = round(time.monotonic() - started_at, 2)
+    report["error"] = None
+
+    meta_path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "crawl_meta.json")
+    meta = {
+        "last_success": report["processed_at"],
+        "sites_total": sites_total,
+        "sites_with_articles": sites_with_articles,
+        "sites_failed": sites_failed,
+        "total": len(final_articles),
+        "elapsed_seconds": report["elapsed_seconds"],
+        "sites_empty": sites_empty,
+        "raw_count": raw_count,
+        "merged_count": merged_count,
+        "added": report["added"],
+        "deleted": report["deleted"],
+    }
+    try:
+        atomic_write_json(meta_path, meta, indent=2)
+    except Exception as e:
+        report["ok"] = False
+        report["error"] = (
+            f"文章已写入，但写入抓取元数据失败：{_format_error(e)}；crawl_meta.json 未更新。"
+        )
+        print(f"\n! 元数据写入失败：{report['error']}")
+        return report
+
+    print(f"\n= {sites_with_articles}/{sites_total} 个站点成功")
+    print(f"   共 {len(final_articles)} 条文章（近 {RECENT_DAYS} 个自然日）")
+    return report
 
 
 async def crawl_all(sources, output_path):
-    """Playwright 并行抓取（6 路并发），合并去重后保存"""
-    now = datetime.now()
-    cutoff = now - timedelta(days=7)
+    """Playwright 并行抓取（6 路并发），返回结构化报告；健康度不足时不覆盖旧缓存。"""
+    started_at = time.monotonic()
+    now = now_local()
     total = len(sources)
 
     print(f"\n[{now.strftime('%H:%M:%S')}] Playwright {MAX_CONCURRENT}路并发抓取"
           f" {total} 个站点...\n")
 
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch(
-            headless=True,
-            args=[
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-blink-features=AutomationControlled",
-                "--use-gl=angle",
-                "--use-angle=swiftshader",
-            ],
-        )
-        try:
-            sem = asyncio.Semaphore(MAX_CONCURRENT)
+    if total == 0:
+        return _finalize_crawl(sources, [], output_path, now, started_at)
 
-            async def _crawl_with_sem(src, i):
-                async with sem:
-                    ctx = await browser.new_context(
-                        user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                                    "AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36"),
-                        viewport={"width": 1920, "height": 1080},
-                        locale="zh-CN",
-                        timezone_id="Asia/Shanghai",
-                    )
-                    await ctx.add_init_script(STEALTH_JS)
-                    try:
-                        return await _crawl_one_async(
-                            src["name"], src["url"], src["category"],
-                            i, total, ctx,
-                        )
-                    finally:
+    request_times = {}
+    site_results = []
+    try:
+        async with async_playwright() as pw:
+            browser = await pw.chromium.launch(
+                headless=True,
+                args=[
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-blink-features=AutomationControlled",
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader",
+                ],
+            )
+            try:
+                sem = asyncio.Semaphore(MAX_CONCURRENT)
+
+                async def _crawl_with_sem(src, i):
+                    async with sem:
+                        ctx = None
                         try:
-                            await ctx.close()
-                        except Exception:
-                            pass
+                            ctx = await browser.new_context(
+                                user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                            "AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36"),
+                                viewport={"width": 1920, "height": 1080},
+                                locale="zh-CN",
+                                timezone_id="Asia/Shanghai",
+                            )
+                            await ctx.route("**/*", _route_handler)
+                            await ctx.add_init_script(STEALTH_JS)
+                            return await _crawl_one_async(
+                                src["name"], src["url"], src["category"],
+                                i, total, ctx, request_times,
+                            )
+                        except Exception as e:
+                            msg = _format_error(e)
+                            print(f"  [{i}/{total}] {src['name']} X {msg}")
+                            return _site_failure(src["name"], src["url"], msg)
+                        finally:
+                            if ctx is not None:
+                                try:
+                                    await ctx.close()
+                                except Exception:
+                                    pass
 
-            tasks = [_crawl_with_sem(src, i)
-                     for i, src in enumerate(sources, 1)]
-            all_results = await asyncio.gather(*tasks)
-        finally:
-            try:
-                await browser.close()
-            except Exception:
-                pass
-
-    # ── 合并 + 7 日过滤 + 重分类 ──
-    merged = {}
-    for name, articles in all_results:
-        for a in articles:
-            if not a.get("date") or a["date"] == "近日":
-                a["date"] = "近日"
-            else:
+                tasks = [_crawl_with_sem(src, i) for i, src in enumerate(sources, 1)]
+                site_results = await asyncio.gather(*tasks)
+            finally:
                 try:
-                    ad = datetime.strptime(a["date"].replace("/", "-"), "%Y-%m-%d")
-                    if ad < cutoff or ad > now + timedelta(days=1):
-                        continue
-                except ValueError:
-                    a["date"] = "近日"
-            a["category"] = classify(a["title"], a.get("url",""), a.get("source","")) or "其他资讯"
-            merged[a["url"]] = a
+                    await browser.close()
+                except Exception:
+                    pass
+    except Exception as e:
+        fatal_error = _format_error(e)
+        print(f"\n! 浏览器抓取异常：{fatal_error}")
+        site_results = [_site_failure(src["name"], src["url"], fatal_error) for src in sources]
 
-    if os.path.exists(output_path):
-        with open(output_path, "r", encoding="utf-8") as f:
-            for a in json.load(f):
-                url = a.get("url")
-                if not url or url in merged:
-                    continue
-                if not a.get("date"):
-                    continue
-                try:
-                    ad = datetime.strptime(a["date"].replace("/", "-"), "%Y-%m-%d")
-                    if ad < cutoff:
-                        continue
-                except ValueError:
-                    continue
-                if not is_article(url, a.get("title", "")):
-                    continue
-                c = classify(a["title"], url, a.get("source",""))
-                if c:
-                    a["category"] = c
-                merged[url] = a
-
-    # ── 强去重：同标题只留一条，选日期最新的 ──
-    deduped = {}
-    for a in merged.values():
-        t = a.get("title", "").strip()
-        if not t:
-            continue
-        # 规范化标题（去空格重复、转半角）
-        t = " ".join(t.split())
-        a["_sort_title"] = t
-
-        if t not in deduped:
-            deduped[t] = a
-            continue
-
-        exist = deduped[t]
-        # 比较日期，留最新的
-        def _date_val(d):
-            if not d or d == "近日":
-                return datetime.min
-            try:
-                return datetime.strptime(d.replace("/", "-"), "%Y-%m-%d")
-            except ValueError:
-                return datetime.min
-
-        if _date_val(a.get("date", "")) > _date_val(exist.get("date", "")):
-            deduped[t] = a
-        elif _date_val(a.get("date", "")) == _date_val(exist.get("date", "")):
-            # 同日期选标题更长的（更完整）
-            if len(t) > len(exist.get("_sort_title", "")):
-                deduped[t] = a
-
-    # 合并旧数据时也有同URL/同标题判断，这里最后再清一次临时字段
-    for a in deduped.values():
-        a.pop("_sort_title", None)
-
-    merged_list = sorted(
-        deduped.values(),
-        key=lambda a: (
-            datetime.strptime(a["date"].replace("/", "-"), "%Y-%m-%d")
-            if a.get("date") and a["date"] != "近日"
-            else datetime.min
-        ),
-        reverse=True,
-    )
-
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(merged_list, f, ensure_ascii=False, indent=2)
-
-    success = sum(1 for _, articles in all_results if len(articles) > 0)
-    print(f"\n= {success}/{len(sources)} 个站点成功")
-    print(f"   共 {len(merged_list)} 条文章（7 日内）")
-    return merged_list
+    return _finalize_crawl(sources, site_results, output_path, now, started_at)
 
 
 def run_spider(sources, output_path):
-    """对外接口（保持签名一致）"""
+    """对外接口：抓取并返回结构化报告（不再返回文章列表）。"""
     return asyncio.run(crawl_all(sources, output_path))
-
-# v1.2.0 build 20260617

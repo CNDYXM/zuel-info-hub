@@ -1,5 +1,9 @@
 FROM python:3.13-slim
 
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
 # Chromium / Playwright 系统库依赖（逐项声明，不依赖 playwright install-deps）
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -30,8 +34,11 @@ RUN python -m playwright install chromium
 
 COPY . /app
 WORKDIR /app
+RUN mkdir -p /app/data
 
 EXPOSE 5000
-CMD ["python", "-u", "app.py"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:5000/api/refresh-status || exit 1
 
-# v1.2.0 build 20260617
+# 刷新状态保存在进程内存中，必须保持单 worker；并发请求由线程处理
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "--timeout", "180", "--access-logfile", "-", "--error-logfile", "-", "wsgi:app"]

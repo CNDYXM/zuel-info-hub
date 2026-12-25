@@ -1,12 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>更新日志 · 晓观潮</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="{{ asset_prefix }}/vendor/marked.min.js"></script>
 <style>
 :root {
   --ink: #1a1a1a;
@@ -20,9 +18,9 @@
   --gold-ghost: rgba(184,147,78,0.12);
   --cinnabar: #8b2500;
   --deep-blue: #1e3a5f;
-  --font-display: 'Noto Serif SC', 'Georgia', 'Times New Roman', serif;
-  --font-body: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-changelog: 'Noto Serif SC', 'Georgia', 'Times New Roman', serif;
+  --font-display: 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, 'Times New Roman', serif;
+  --font-body: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-changelog: 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, 'Times New Roman', serif;
 }
 
 [data-theme="dark"] {
@@ -434,10 +432,13 @@ body {
 
 <!-- 悬浮按钮组 -->
 <div class="float-group">
-  <a href="/" class="float-btn" title="返回首页">🌊 归潮</a>
+  <a href="{{ home_url }}" class="float-btn" title="返回首页">🌊 归潮</a>
+  {% if not static_mode %}
   <button class="float-btn" onclick="toggleFb()" title="建议反馈">✍️ 建言</button>
+  {% endif %}
 </div>
 
+{% if not static_mode %}
 <!-- 建言弹窗 -->
 <div class="fb-modal" id="fbModal">
   <div class="fb-modal-inner">
@@ -451,8 +452,11 @@ body {
     <div class="fb-status" id="fbStatus"></div>
   </div>
 </div>
+{% endif %}
 
 <script>
+const STATIC_MODE = {{ static_mode|tojson }};
+const API_BASE = {{ api_base|tojson }};
 // ── visibility 切换时刷新主题（如从主页切回来）──
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden) {
@@ -486,9 +490,15 @@ function toggleTheme(){
   if (btn) btn.textContent = next === 'dark' ? '☀️' : '🌙';
 }
 
-fetch('/api/changelog')
-  .then(function(r) { return r.text(); })
+fetch(API_BASE + '/changelog')
+  .then(function(r) {
+    if (!r.ok) throw new Error('changelog unavailable');
+    return r.text();
+  })
   .then(function(md) {
+    if (typeof marked === 'undefined' || !marked || typeof marked.parse !== 'function') {
+      throw new Error('marked unavailable');
+    }
     var html = marked.parse(md);
     document.getElementById('changelogContent').innerHTML = html;
 
@@ -537,37 +547,51 @@ fetch('/api/changelog')
     updateActive();
   })
   .catch(function() {
-    document.getElementById('changelogContent').innerHTML =
+    var content = document.getElementById('changelogContent');
+    if (content) content.innerHTML =
       '<div style="text-align:center;padding:40px;color:var(--ink-faint)">卷帙浩繁，暂不可展</div>';
   });
 
-// ── 反馈 ──
+// ── 反馈（仅动态模式） ──
 function toggleFb(){
+  if(STATIC_MODE) return;
   var m = document.getElementById('fbModal');
+  if(!m) return;
   m.classList.toggle('show');
-  if(m.classList.contains('show')) document.getElementById('fbContent').focus();
+  if(m.classList.contains('show')){
+    var content = document.getElementById('fbContent');
+    if(content) content.focus();
+  }
 }
 function submitFb(){
-  var c = document.getElementById('fbContent').value.trim();
-  var ct = document.getElementById('fbContact').value.trim();
+  if(STATIC_MODE) return;
+  var contentEl = document.getElementById('fbContent');
+  var contactEl = document.getElementById('fbContact');
   var st = document.getElementById('fbStatus');
+  if(!contentEl || !contactEl || !st) return;
+  var c = contentEl.value.trim();
+  var ct = contactEl.value.trim();
   if(!c){ st.textContent='写点什么吧'; st.className='fb-status err'; return; }
   st.textContent='发送中...'; st.className='fb-status';
-  fetch('/api/feedback', {
+  fetch(API_BASE + '/feedback', {
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({content:c, contact:ct, page:window.location.pathname})
   }).then(function(r){return r.json()}).then(function(d){
     if(d.status==='ok'){
       st.textContent='✉️ 已收到，感谢反馈！'; st.className='fb-status ok';
-      document.getElementById('fbContent').value='';
-      document.getElementById('fbContact').value='';
-      setTimeout(function(){document.getElementById('fbModal').classList.remove('show')},2000);
-    } else { st.textContent='发送失败'; st.className='fb-status err'; }
+      contentEl.value='';
+      contactEl.value='';
+      setTimeout(function(){
+        var m = document.getElementById('fbModal');
+        if(m) m.classList.remove('show');
+      },2000);
+    } else {
+      st.textContent = (d && typeof d.message === 'string' && d.message) ? d.message : '发送失败';
+      st.className = 'fb-status err';
+    }
   }).catch(function(){ st.textContent='网络异常'; st.className='fb-status err'; });
 }
 </script>
 </body>
 </html>
-
-<!-- v1.2.0 build 20260617 -->

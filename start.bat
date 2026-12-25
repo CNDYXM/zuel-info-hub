@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 chcp 65001 >nul
 cd /d %~dp0
 
@@ -32,11 +32,12 @@ if not exist "venv\" (
     echo [Setup complete!]
 )
 
+if not defined ADMIN_PASS echo [提示] 未设置 ADMIN_PASS，管理后台保持禁用；需要时请先设置环境变量再运行。
+if not defined SECRET_KEY echo [提示] 未设置 SECRET_KEY，本次将使用随机密钥，重启后需重新登录后台。
+
 echo [Starting server...]
 echo Open http://localhost:5000 in your browser
 echo.
 
 call venv\Scripts\python.exe app.py
 pause
-
-REM v1.2.0 build 20260617

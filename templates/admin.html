@@ -1,11 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>潮阁 · 晓观潮管理</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<meta name="csrf-token" content="{{ csrf_token }}">
 <style>
 :root {
   --ink: #1a1a1a;
@@ -19,8 +18,8 @@
   --gold-ghost: rgba(184,147,78,0.12);
   --cinnabar: #8b2500;
   --deep-blue: #1e3a5f;
-  --font-display: 'Noto Serif SC', 'Georgia', serif;
-  --font-body: 'Noto Sans SC', sans-serif;
+  --font-display: 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, 'Times New Roman', serif;
+  --font-body: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 [data-theme="dark"] {
   --ink: #d4cfc7;
@@ -160,6 +159,7 @@ body {
   <h1>晓<span class="g">观</span>潮</h1>
   <p>钟声渡晓南 · 七日一巡来</p>
   <form method="POST">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <input type="password" name="pass" placeholder="阁中密钥" autofocus>
     <button type="submit">入 阁</button>
     {% if error %}<div class="error">密钥有误，再试</div>{% endif %}
@@ -253,18 +253,22 @@ function toggleTheme(){
   if(b) b.textContent = n === 'dark' ? '☀️' : '🌙';
 }
 async function markRead(id, btn){
-  await fetch('/admin/feedback/'+id+'/read', {method:'POST'});
+  await fetch('/admin/feedback/' + encodeURIComponent(id) + '/read', {
+    method:'POST',
+    headers:{'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')}
+  });
   var item = btn.closest('.fb-item');
   item.classList.remove('unread');
   btn.remove();
 }
 async function delFb(id, btn){
   if(!confirm('确认删除？')) return;
-  await fetch('/admin/feedback/'+id, {method:'DELETE'});
+  await fetch('/admin/feedback/' + encodeURIComponent(id), {
+    method:'DELETE',
+    headers:{'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')}
+  });
   btn.closest('.fb-item').remove();
 }
 </script>
 </body>
 </html>
-
-<!-- v1.2.0 build 20260617 -->

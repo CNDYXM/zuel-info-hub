@@ -1,0 +1,99 @@
+"""把首页、更新日志与近期文章导出为纯静态站点，供 GitHub Pages 托管。"""
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from flask import render_template  # noqa: E402
+
+import app as web  # noqa: E402
+from config import CATEGORY_NAMES, SOURCES  # noqa: E402
+from storage import atomic_write_json, atomic_write_text  # noqa: E402
+from timeutils import now_local  # noqa: E402
+
+
+def build(output_dir):
+    out = Path(output_dir).resolve()
+    if out == ROOT or out == ROOT.parent or out == Path(out.anchor):
+        raise SystemExit(f"拒绝清空不安全的输出目录: {out}")
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    (out / "api").mkdir()
+    (out / ".nojekyll").write_text("", encoding="utf-8")
+
+    static_src = ROOT / "static"
+    if not static_src.is_dir() or not (static_src / "vendor" / "marked.min.js").exists():
+        raise SystemExit("缺少 static/vendor/marked.min.js，无法构建离线更新日志页")
+    shutil.copytree(static_src, out / "static")
+
+    now = now_local()
+    raw = web.load_articles()
+    recent = web.get_recent_articles(now=now)
+    flags = web._data_flags(now)
+
+    articles_payload = dict(flags)
+    articles_payload.update({
+        "articles": recent,
+        "total": len(recent),
+        "recent_total": len(recent),
+        "cached_total": len(raw),
+    })
+    atomic_write_json(out / "api" / "articles", articles_payload)
+
+    sources = {}
+    for s in SOURCES:
+        sources.setdefault(s["category"], []).append(s["name"])
+    atomic_write_json(out / "api" / "sources", sources)
+
+    categories = {}
+    for a in recent:
+        cat = a.get("category", "未分类")
+        categories[cat] = categories.get(cat, 0) + 1
+    stats_payload = dict(flags)
+    stats_payload.update({"total": len(recent), "categories": categories})
+    atomic_write_json(out / "api" / "stats", stats_payload)
+
+    changelog_path = ROOT / "CHANGELOG.md"
+    changelog_text = changelog_path.read_text(encoding="utf-8") if changelog_path.exists() else "# 晓观潮\n\n更新日志待书。\n"
+    atomic_write_text(out / "api" / "changelog", changelog_text)
+
+    with web.app.app_context():
+        index_html = render_template(
+            "index.html",
+            categories=CATEGORY_NAMES,
+            version=web.APP_VERSION,
+            author=web.APP_AUTHOR,
+            now=now.strftime("%Y-%m-%d %H:%M"),
+            static_mode=True,
+            api_base="api",
+            changelog_url="changelog.html",
+        )
+        changelog_html = render_template(
+            "changelog.html",
+            static_mode=True,
+            api_base="api",
+            asset_prefix="static",
+            home_url="index.html",
+        )
+    atomic_write_text(out / "index.html", index_html)
+    atomic_write_text(out / "changelog.html", changelog_html)
+    return {"output": str(out), "articles": len(recent), "is_stale": flags["is_stale"]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="构建晓观潮静态站点")
+    parser.add_argument("--output", default=str(ROOT / "dist"), help="输出目录，默认 dist")
+    args = parser.parse_args()
+    result = build(args.output)
+    print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

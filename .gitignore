@@ -2,8 +2,13 @@ venv/
 __pycache__/
 *.pyc
 *.pyo
+.pytest_cache/
 .DS_Store
 start.bat
 deploy_aliyun.sh
-
-# v1.2.0 build 20260617
+.env
+dist/
+.scratch*/
+.probe/
+debug.log
+data/crawl_meta.json

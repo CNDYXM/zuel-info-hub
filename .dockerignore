@@ -2,7 +2,13 @@ venv/
 __pycache__/
 *.pyc
 .git/
+.github/
 data/
+dist/
+tests/
+.scratch*/
+.probe/
+.pytest_cache/
+debug.log
 .DS_Store
-
-# v1.2.0 build 20260617
+.env
