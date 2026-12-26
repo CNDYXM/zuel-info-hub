@@ -55,7 +55,7 @@ def _sample_articles():
 
 
 def test_app_version_and_no_session_secret(client):
-    assert web.APP_VERSION == "1.3.5"
+    assert web.APP_VERSION == "1.3.6"
     assert web.app.secret_key is None
     assert not hasattr(web, "ADMIN_PASS")
     assert not hasattr(web, "FB_PATH")

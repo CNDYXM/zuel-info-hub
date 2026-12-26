@@ -4,6 +4,25 @@
 
 ---
 
+## v1.3.6<span class="version-date">🕝2026.12.26</span>
+
+### ⏰定时巡览加密
+
+- 按北京时间重排 GitHub Actions 定时：**凌晨 01:00、03:00、05:00、07:00；08:00–17:00 每小时整点一次；晚间 19:00、21:00、23:00**，每天共 17 次
+- GitHub cron 使用 UTC，统一写成 `0 0-9,11,13,15,17,19,21,23 * * *`：UTC 00–09 对应北京时间 08–17 点；UTC 11/13/15 对应 19/21/23 点；UTC 17/19/21/23 对应次日凌晨 01/03/05/07 点
+- 同步更新 README 定时说明与工作流注释；新增 UTC→北京时间全量换算回归测试，校验恰好覆盖指定 17 个整点且没有多余时段
+
+### 🛡️定时发布自愈
+
+- <span class="highlight">★</span>彻底绕开易抖动的 apt 主路径：GitHub `ubuntu-24.04` 运行器预装 Google Chrome；新增 `scripts/check_browser.py` 在抓取前真实启动浏览器、渲染页面并核对标题，通过后设置 `PLAYWRIGHT_CHANNEL=chrome`，爬虫直接以 Playwright `channel="chrome"` 运行，不再每次执行 `playwright install --with-deps chromium`，也不下载浏览器
+- 自动回退一：若预装 Chrome 自检失败，先执行不带 apt 的 `playwright install chromium`，再用自带 Chromium 做同样的渲染自检
+- 自动回退二：若仍缺系统库，才执行 `--with-deps`；每次安装用 GNU `timeout --kill-after=15s 240s` 限制在 240 秒内，最多重试 3 次，每次失败等待递增后退避，并在每次安装后重新自检，避免再次卡满整个任务
+- 巡览步骤自带自动重试：`scripts/crawl.py` 未通过健康检查或遇到临时网络错误时，间隔 10 秒自动再试一次；只有连续两次失败才让任务失败并保留线上旧版本，两次都成功则记录实际尝试次数
+- 工作流总超时由 20 分钟调整为 25 分钟，浏览器准备步骤独立 17 分钟上限、巡览步骤 5 分钟上限；所有分支写入 GitHub Step Summary，失败原因可直接在运行页面看到
+- 本地开发仍默认使用 Playwright 自带 Chromium，不受 CI 的 `PLAYWRIGHT_CHANNEL=chrome` 影响；新增自愈接线回归测试，版本号更新为 v1.3.6，共 100 项测试通过
+
+---
+
 ## v1.3.5<span class="version-date">🕝2026.12.26</span>
 
 ### 🎨页脚金色日夜适配

@@ -678,8 +678,9 @@ async def crawl_all(sources, output_path):
     now = now_local()
     total = len(sources)
 
+    browser_channel = os.environ.get("PLAYWRIGHT_CHANNEL", "").strip()
     print(f"\n[{now.strftime('%H:%M:%S')}] Playwright {MAX_CONCURRENT}路并发抓取"
-          f" {total} 个站点...\n")
+          f" {total} 个站点（浏览器：{browser_channel or '自带 Chromium'}）...\n")
 
     if total == 0:
         return _finalize_crawl(sources, [], output_path, now, started_at)
@@ -688,16 +689,20 @@ async def crawl_all(sources, output_path):
     site_results = []
     try:
         async with async_playwright() as pw:
-            browser = await pw.chromium.launch(
-                headless=True,
-                args=[
+            launch_options = {
+                "headless": True,
+                "args": [
                     "--no-sandbox",
                     "--disable-dev-shm-usage",
                     "--disable-blink-features=AutomationControlled",
                     "--use-gl=angle",
                     "--use-angle=swiftshader",
                 ],
-            )
+            }
+            # CI 优先驱动运行器预装的 Chrome（不触发 apt）；本地未设置时继续用 Playwright 自带 Chromium
+            if browser_channel:
+                launch_options["channel"] = browser_channel
+            browser = await pw.chromium.launch(**launch_options)
             try:
                 sem = asyncio.Semaphore(MAX_CONCURRENT)
 

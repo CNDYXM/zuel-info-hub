@@ -2,8 +2,12 @@ name: 巡览并发布到 GitHub Pages
 
 on:
   schedule:
-    # GitHub cron 使用 UTC：00:00 / 04:00 / 12:00 = 北京时间 08:00 / 12:00 / 20:00
-    - cron: '0 0,4,12 * * *'
+    # GitHub cron 使用 UTC；以下均为北京时间（UTC+8）：
+    #   01、03、05、07 点 → 前一天 UTC 17、19、21、23 点
+    #   08 至 17 点每小时一次 → UTC 00 至 09 点
+    #   19、21、23 点 → UTC 11、13、15 点
+    # 合并为 UTC 小时：00-09,11,13,15,17,19,21,23；每天共 17 次。
+    - cron: '0 0-9,11,13,15,17,19,21,23 * * *'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +22,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       TZ: Asia/Shanghai
       PYTHONUTF8: '1'
@@ -40,11 +44,61 @@ jobs:
           pip install -r requirements-dev.txt
           python -m pytest -q
 
-      - name: 安装 Chromium 与系统库
-        run: python -m playwright install --with-deps chromium
+      - name: 准备抓取浏览器（预装优先，自动回退重试）
+        shell: bash
+        timeout-minutes: 17
+        run: |
+          set -u
+          echo "## 浏览器准备" >> "$GITHUB_STEP_SUMMARY"
+          # 主路径：ubuntu-24.04 运行器预装 Google Chrome，直接用 Playwright channel 驱动，不运行 apt、不下载浏览器
+          if python scripts/check_browser.py chrome; then
+            echo "PLAYWRIGHT_CHANNEL=chrome" >> "$GITHUB_ENV"
+            echo "✅ 使用运行器预装 Google Chrome，已通过启动与渲染自检，跳过 apt 与浏览器下载。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::warning::预装 Chrome 自检失败，自动回退到 Playwright 自带 Chromium"
+          echo "⚠️ 预装 Chrome 不可用，尝试下载自带 Chromium。" >> "$GITHUB_STEP_SUMMARY"
+          # 回退一：只下载浏览器二进制，不调用 apt；运行器通常已有 Chrome 依赖库
+          if timeout --kill-after=15s 180s python -m playwright install chromium; then
+            if python scripts/check_browser.py bundled; then
+              echo "✅ 已下载 Playwright Chromium 并通过启动与渲染自检（未使用 apt）。" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "::warning::自带 Chromium 缺少系统依赖或下载超时，进入带单次超时的依赖安装重试"
+          # 回退二：每次最多 240 秒，超时由 timeout 终止进程组，避免像以前一样卡满整个 job；失败自动重试 3 次
+          for attempt in 1 2 3; do
+            echo "### 系统依赖安装尝试 ${attempt}/3" >> "$GITHUB_STEP_SUMMARY"
+            if timeout --kill-after=15s 240s python -m playwright install --with-deps chromium; then
+              if python scripts/check_browser.py bundled; then
+                echo "✅ 第 ${attempt} 次系统依赖安装后 Chromium 通过自检。" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            echo "::warning::第 ${attempt} 次安装失败或超过 240 秒，已终止并准备重试"
+            sleep $((attempt * 5))
+          done
+          echo "::error::浏览器准备失败：预装 Chrome 与自带 Chromium 均不可用"
+          exit 1
 
-      - name: 定时巡览并写入近期文章
-        run: python scripts/crawl.py
+      - name: 定时巡览并写入近期文章（失败自动重试）
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          # 健康度不足时爬虫会保留上一份完整缓存并非零退出，因此重试不会破坏线上数据
+          for attempt in 1 2; do
+            if python scripts/crawl.py; then
+              echo "✅ 第 ${attempt} 次巡览通过健康检查并完成写入。" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "::warning::第 ${attempt} 次巡览未通过健康检查或遇到临时网络错误"
+            if [ "$attempt" -lt 2 ]; then
+              echo "::warning::10 秒后自动重试巡览"
+              sleep 10
+            fi
+          done
+          echo "::error::连续两次巡览失败；线上继续保留上一份完整版本"
+          exit 1
 
       - name: 导出静态站点
         run: python scripts/build_static.py

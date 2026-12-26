@@ -18,7 +18,7 @@ def test_disclaimer_route_renders_complete_rigorous_statement():
     assert "<title>声明与说明 · 晓观潮</title>" in html
     for heading in ("项目性质与定位", "服务内容与信息边界", "信息来源与知识产权", "抓取与访问原则", "个人信息与隐私保护", "准确性与免责说明", "用户使用规范", "开源许可、变更与联系"):
         assert heading in html, heading
-    for key in ("非官方、非营利的个人开源项目", "不存在隶属、授权、合作或背书关系", "以来源网站原始发布为准", "不提供新闻采编", "不获取或保存任何访问凭据", "sessionStorage", "GitHub Issues", "MIT License", "v1.3.5", "江渡秋", "2026-12-26"):
+    for key in ("非官方、非营利的个人开源项目", "不存在隶属、授权、合作或背书关系", "以来源网站原始发布为准", "不提供新闻采编", "不获取或保存任何访问凭据", "sessionStorage", "GitHub Issues", "MIT License", "v1.3.6", "江渡秋", "2026-12-26"):
         assert key in html, key
     assert html.count("class=\"statement-section\"") == 8
     assert 'id="btnTheme"' in html and 'onclick="toggleTheme()"' in html and 'aria-label="切换深色或浅色模式"' in html

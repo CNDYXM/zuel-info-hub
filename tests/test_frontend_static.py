@@ -173,7 +173,7 @@ def test_author_signature_is_jiang_duqiu_only():
     for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "templates/disclaimer.html", "static/js/index.js", "static/js/disclaimer.js", "LICENSE"):
         assert "识舟" not in _read(rel), rel
     rendered = web.app.test_client().get("/").get_data(as_text=True)
-    assert "v1.3.5 · 江渡秋" in rendered
+    assert "v1.3.6 · 江渡秋" in rendered
     assert 'href="/disclaimer"' in rendered and "声明与说明" in rendered
 
 
@@ -200,7 +200,7 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     for retired in ("教科动态", "党建工作", "就业招聘", "规章制度", '"其他资讯": {'):
         assert retired not in index, retired
     assert "学工团学、校园活动与师生风采" in index and "学子风采" not in index
-    assert "v1.3.5 · 江渡秋" in index
+    assert "v1.3.6 · 江渡秋" in index
     assert 'href="changelog.html"' in index
     assert 'href="disclaimer.html"' in index and "footer-statement" in index
     assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
