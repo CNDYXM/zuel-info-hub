@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 from flask import render_template  # noqa: E402
 
 import app as web  # noqa: E402
-from config import CATEGORY_META, SOURCES  # noqa: E402
+from config import CATEGORY_META, SOURCES, REGULATION_META, SOURCE_GROUPS  # noqa: E402
 from storage import atomic_write_json, atomic_write_text  # noqa: E402
 from timeutils import now_local  # noqa: E402
 
@@ -37,6 +37,8 @@ def build(output_dir):
     raw = web.load_articles()
     recent = web.get_recent_articles(now=now)
     flags = web.get_data_flags(now)
+    regulations = web.load_regulations()
+    regulation_meta = web.get_regulation_meta()
 
     articles_payload = dict(flags)
     articles_payload.update({
@@ -44,8 +46,18 @@ def build(output_dir):
         "total": len(recent),
         "recent_total": len(recent),
         "cached_total": len(raw),
+        "daily": web.get_daily_stats(now),
+        "regulations_total": len(regulations),
     })
     atomic_write_json(out / "api" / "articles", articles_payload)
+    atomic_write_json(out / "api" / "regulations", {
+        "regulations": regulations,
+        "total": len(regulations),
+        "sources": sorted({a.get("source") for a in regulations if a.get("source")}),
+        "last_update": regulation_meta.get("last_success"),
+        "category": REGULATION_META.get("title", "规章制度"),
+        "meta": REGULATION_META,
+    })
 
     sources = {}
     for s in SOURCES:
@@ -65,6 +77,21 @@ def build(output_dir):
             static_mode=True,
             api_base="api",
             asset_prefix="static",
+            changelog_url="changelog.html",
+            disclaimer_url="disclaimer.html",
+            regulations_url="regulations.html",
+            regulations_meta=REGULATION_META,
+            source_groups=SOURCE_GROUPS,
+        )
+        regulations_html = render_template(
+            "regulations.html",
+            version=web.APP_VERSION,
+            author=web.APP_AUTHOR,
+            regulations_meta=REGULATION_META,
+            static_mode=True,
+            api_base="api",
+            asset_prefix="static",
+            home_url="index.html",
             changelog_url="changelog.html",
             disclaimer_url="disclaimer.html",
         )
@@ -87,9 +114,10 @@ def build(output_dir):
             changelog_url="changelog.html",
         )
     atomic_write_text(out / "index.html", index_html)
+    atomic_write_text(out / "regulations.html", regulations_html)
     atomic_write_text(out / "changelog.html", changelog_html)
     atomic_write_text(out / "disclaimer.html", disclaimer_html)
-    return {"output": str(out), "articles": len(recent), "is_stale": flags["is_stale"]}
+    return {"output": str(out), "articles": len(recent), "regulations": len(regulations), "is_stale": flags["is_stale"]}
 
 
 def main():

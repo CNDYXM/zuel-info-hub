@@ -157,16 +157,18 @@ def test_merge_recent_rules_and_first_seen():
         _article("旧近日过期", "https://law.zuel.edu.cn/2026/1219/c1a8/page.htm", "近日", first_seen="2026-12-18T23:59:59+08:00"),
         _article("旧近日缺首次发现时间", "https://law.zuel.edu.cn/2026/1220/c1a9/page.htm", "近日"),
     ]
-    result = sp._merge_articles(site_results, old, now)
+    legacy = "2026-12-24T23:00:00+08:00"
+    result = sp._merge_articles(site_results, old, now, legacy_first_seen=legacy)
     titles = [a["title"] for a in result]
     assert set(titles) == {"新抓无日期动态", "新抓非法日期动态", "新抓今天文章", "旧有效文章", "旧近日仍在窗口"}
     assert titles[:2] == ["新抓今天文章", "旧有效文章"]
     assert set(titles[2:]) == {"新抓无日期动态", "新抓非法日期动态", "旧近日仍在窗口"}
     by_title = {a["title"]: a for a in result}
+    # 每条七日资讯都记录首次发现时间：新 URL 记 now；旧缓存缺字段时回填上次成功巡览时间，不把旧文误算成今日新增
     assert by_title["新抓无日期动态"]["first_seen"] == now.isoformat(timespec="seconds")
     assert by_title["新抓非法日期动态"]["first_seen"] == now.isoformat(timespec="seconds")
-    assert "first_seen" not in by_title["新抓今天文章"]
-    assert "first_seen" not in by_title["旧有效文章"]
+    assert by_title["新抓今天文章"]["first_seen"] == now.isoformat(timespec="seconds")
+    assert by_title["旧有效文章"]["first_seen"] == legacy
     assert by_title["旧近日仍在窗口"]["first_seen"] == "2026-12-20T09:00:00+08:00"
 
 
@@ -211,10 +213,12 @@ def test_finalize_healthy_writes_atomically_and_meta(tmp_path):
     assert report["added"] == 12 and report["deleted"] == 0
     saved = read_json(out)
     assert len(saved) == 13 and {a["title"] for a in saved} >= {"旧但仍近期", "新文章0"}
-    assert all(set(a) == {"title", "url", "date", "source", "category"} for a in saved)
+    assert all(set(a) == {"title", "url", "date", "source", "category", "first_seen"} for a in saved)
     meta = read_json(tmp_path / "crawl_meta.json")
     assert meta["last_success"] == now.isoformat(timespec="seconds")
     assert meta["total"] == 13 and meta["sites_with_articles"] == 12
+    assert meta["expired"] == 0 and meta["daily"]["surge"] == 12 and meta["daily"]["ebb"] == 0
+    assert read_json(tmp_path / "daily_stats.json")[today]["surge"] == 12
     assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".tmp-")] == []
 
 

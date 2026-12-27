@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>规章制度馆 · 晓观潮</title>
+<script>
+(function(){try{var saved=localStorage.getItem('zuel-theme');var h=new Date().getHours();document.documentElement.setAttribute('data-theme',saved||(h>=17||h<6?'dark':'light'));}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
+</script>
+<link rel="stylesheet" href="{{ asset_prefix }}/css/regulations.css">
+</head>
+<body>
+<header class="reg-header">
+  <div class="reg-header-inner">
+    <a class="reg-brand" href="{{ home_url }}" aria-label="返回晓观潮首页">
+      <span class="reg-brand-name">晓<span class="gold">观</span>潮</span>
+      <span class="reg-brand-divider" aria-hidden="true"></span>
+      <span class="reg-brand-page">规章制度馆</span>
+    </a>
+    <div class="reg-header-actions">
+      <a class="reg-back" href="{{ home_url }}"><span aria-hidden="true">←</span> 返回首页</a>
+      <button class="reg-theme-btn" id="btnRegTheme" type="button" onclick="toggleRegTheme()" title="朝夕切换" aria-label="切换深色或浅色模式" aria-pressed="false">🌙</button>
+    </div>
+  </div>
+</header>
+
+<main class="reg-main">
+  <section class="reg-hero">
+    <div class="reg-hero-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="reg-hero-copy">
+      <div class="reg-over"><span></span>RULES &amp; REGULATIONS · 案头常备<span></span></div>
+      <h1>规章制度<span class="reg-gold">馆</span></h1>
+      <p class="reg-lead">不逐七日潮汐，历久常新。</p>
+      <p class="reg-desc">这里单独典藏学校各单位公开的规章制度、管理办法与办事细则。它们不设七日时限，不会随潮水退场，随时回来都能查阅。</p>
+      <div class="reg-stats" aria-label="馆藏概况">
+        <div><strong id="regStatTotal">—</strong><span>篇文件入藏</span></div>
+        <i aria-hidden="true"></i>
+        <div><strong id="regStatSources">—</strong><span>个单位供稿</span></div>
+        <i aria-hidden="true"></i>
+        <div><strong id="regStatYears">—</strong><span>年 · 最早可追溯</span></div>
+      </div>
+    </div>
+    <div class="reg-hero-seal" aria-hidden="true"><span>案</span><span>头</span><span>常</span><span>备</span></div>
+    <div class="reg-hero-rule"><span></span><b>历久常新 · 原文为凭</b><span></span></div>
+  </section>
+
+  <section class="reg-tools" aria-label="检索与筛选">
+    <div class="reg-search">
+      <span aria-hidden="true">🔍</span>
+      <input id="regSearch" type="search" placeholder="检索制度名称、单位或栏目…" aria-label="检索规章制度" autocomplete="off">
+      <button id="regSearchClear" type="button" aria-label="清空检索" hidden>×</button>
+    </div>
+    <div class="reg-source-filter" id="regSourceFilter" role="group" aria-label="按单位筛选规章制度"></div>
+  </section>
+
+  <div class="reg-result-line">
+    <span id="regResultInfo">正在整理馆藏…</span>
+    <span class="reg-legend"><i class="dot-campus"></i>校内文件 <i class="dot-policy"></i>国家政策原文 <i class="dot-pdf"></i>PDF 原件</span>
+  </div>
+
+  <section id="regList" class="reg-list" aria-live="polite" aria-label="规章制度列表"></section>
+  <div id="regEmpty" class="reg-empty" hidden><span>卷</span><strong>未觅得相符制度</strong><p>试试更换关键词，或选择“全部单位”。</p></div>
+</main>
+
+<footer class="reg-footer">
+  <div class="reg-footer-motto">钟声渡晓南 · 七日一巡来</div>
+  <div class="reg-footer-links">
+    <a href="{{ home_url }}">逸览潮讯</a><i>·</i><span>规章制度馆</span><i>·</i><a href="{{ changelog_url }}">更新日志</a><i>·</i><a href="{{ disclaimer_url }}">声明与说明</a>
+  </div>
+  <div class="reg-footer-meta">v{{ version }} · {{ author }} · 非官方个人开源项目 · 仅索引标题与原文链接，内容以来源官网为准</div>
+</footer>
+
+<script>
+window.ZUEL_CONFIG = {
+  staticMode: {{ static_mode|tojson }},
+  apiBase: {{ api_base|tojson }},
+  homeUrl: {{ home_url|tojson }},
+  regulationsMeta: {{ regulations_meta|tojson }}
+};
+</script>
+<script src="{{ asset_prefix }}/js/regulations.js"></script>
+</body>
+</html>

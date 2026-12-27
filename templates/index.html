@@ -54,18 +54,30 @@
       <button class="rail-arrow rail-next" id="catNext" type="button" aria-label="向右查看更多分类" title="向右查看更多分类"><span aria-hidden="true">›</span></button>
     </div>
     <div class="src-dropdown" id="srcDropdown">
-      <button class="src-btn" type="button" onclick="toggleSrcMenu()" aria-haspopup="true" aria-controls="srcMenu" aria-expanded="false">🏷️ 来源</button>
-      <div class="src-menu" id="srcMenu" role="group" aria-label="按来源筛选"></div>
+      <button class="src-btn" type="button" onclick="toggleSrcMenu()" aria-haspopup="true" aria-controls="srcMenu" aria-expanded="false">🏷️ 单位</button>
+      <div class="src-menu" id="srcMenu" role="group" aria-label="按单位筛选"></div>
     </div>
   </div>
-  <div class="search-bar">
-    <span aria-hidden="true">🔍</span>
-    <input type="text" id="searchInput" placeholder="搜文索字..." aria-label="搜索文章标题或来源" autocomplete="off" oninput="debounceSearch()">
+  <div class="search-row">
+    <div class="search-bar">
+      <span aria-hidden="true">🔍</span>
+      <input type="text" id="searchInput" placeholder="搜文索字..." aria-label="搜索文章标题或来源" autocomplete="off" oninput="debounceSearch()">
+    </div>
+    <div class="time-filter" id="timeFilter" role="group" aria-label="按发布时间筛选">
+      <span class="time-label" aria-hidden="true">时限</span>
+      <div class="time-options">
+        <button class="time-pill" type="button" data-days="1" aria-pressed="false" onclick="filterByTime(1)">今日</button>
+        <button class="time-pill" type="button" data-days="3" aria-pressed="false" onclick="filterByTime(3)">近3日</button>
+        <button class="time-pill" type="button" data-days="5" aria-pressed="false" onclick="filterByTime(5)">近5日</button>
+        <button class="time-pill active" type="button" data-days="7" aria-pressed="true" onclick="filterByTime(7)">近7日</button>
+      </div>
+    </div>
   </div>
   <div class="active-filters" id="activeFilters" style="display:none">
     <span>当前：</span>
     <span class="filter-chip" id="chipCategory"></span>
     <span class="filter-chip" id="chipSource"></span>
+    <span class="filter-chip time-chip" id="chipTime"></span>
     <button class="filter-clear" type="button" onclick="clearFilters()">✕ 清</button>
   </div>
 </div>
@@ -86,12 +98,22 @@
         <div class="mo-tide" id="moTide" title="巡潮代表近 7 日信息量">-</div>
       </div>
       <div class="mo-metrics">
-        <div class="mo-metric"><strong class="mo-num" id="moTotal">0</strong><span class="mo-label">近七日今存</span></div>
+        <div class="mo-metric"><strong class="mo-num" id="moTotal">0</strong><span class="mo-label" id="moTotalLabel">近七日今存</span></div>
         <div class="mo-metric"><strong class="mo-num" id="moCats">0</strong><span class="mo-label">资讯类别</span></div>
         <div class="mo-bar-wrap"><div class="mo-bar" id="moBar" role="img" aria-label="分类占比"></div></div>
       </div>
+      <div class="mo-flow" id="moFlow" aria-label="今日潮汐变化">
+        <div class="mo-flow-item surge"><span class="mo-flow-arrow" aria-hidden="true">↗</span><div class="mo-flow-copy"><small>涨潮</small><span>今日新进</span></div><strong id="moSurge">+0</strong></div>
+        <div class="mo-flow-item ebb"><span class="mo-flow-arrow" aria-hidden="true">↘</span><div class="mo-flow-copy"><small>退潮</small><span>满七日退场</span></div><strong id="moEbb">−0</strong></div>
+        <div class="mo-flow-net"><span>净变化</span><b id="moNet">+0</b></div>
+      </div>
       <div class="mo-legend" id="moLegend" role="group" aria-label="分类分布，点击可筛选"></div>
     </section>
+    <a class="regulations-banner" href="{{ regulations_url }}" aria-label="进入独立规章制度馆，历史文件不随七日退潮">
+      <span class="rb-seal" aria-hidden="true">规</span>
+      <span class="rb-copy"><strong>案头规章 · 规章制度馆</strong><small>不逐七日潮汐，历久常新；历史文件单独入藏，永不退潮。</small></span>
+      <span class="rb-count"><b id="regTotal">0</b><small>篇入藏</small><i aria-hidden="true">入馆 →</i></span>
+    </a>
     <div id="articleList"></div>
   </main>
   <aside class="right-panel" aria-label="概览与数据分布">
@@ -109,6 +131,17 @@
         <span class="dist-sep">|</span>
         <span>诸类 <b id="distCats">0</b></span>
       </div>
+      <div class="tide-flow" id="tideFlow" aria-label="今日涨潮与退潮">
+        <div class="tide-flow-item surge" title="涨潮：今日巡览新收录的资讯">
+          <div class="flow-head"><span class="flow-arrow" aria-hidden="true">↗</span><span class="flow-name">涨潮</span><small>今日新进</small></div>
+          <strong id="distSurge">+0</strong>
+        </div>
+        <div class="tide-flow-item ebb" title="退潮：今日因超过 7 日窗口而自然清除的资讯">
+          <div class="flow-head"><span class="flow-arrow" aria-hidden="true">↘</span><span class="flow-name">退潮</span><small>满七日退场</small></div>
+          <strong id="distEbb">−0</strong>
+        </div>
+        <div class="flow-net"><span>今日净变化</span><b id="distNet">+0</b></div>
+      </div>
       <div class="dist-divider"></div>
       <div id="categoryDist"></div>
     </div>
@@ -119,6 +152,8 @@
 <div class="footer">
   钟声渡晓南 · 七日一巡来 &nbsp;|&nbsp; v{{ version }} · {{ author }} &nbsp;|&nbsp;
   <a href="https://www.zuel.edu.cn" target="_blank" rel="noopener noreferrer">中南大官网</a>
+  <span class="footer-divider" aria-hidden="true">|</span>
+  <a href="{{ regulations_url }}" class="footer-regulations">规章制度馆</a>
   <span class="footer-divider" aria-hidden="true">|</span>
   <a href="{{ disclaimer_url }}" class="footer-statement">声明与说明</a>
 </div>
@@ -140,7 +175,9 @@
 window.ZUEL_CONFIG = {
   staticMode: {{ static_mode|tojson }},
   apiBase: {{ api_base|tojson }},
-  categoryMeta: {{ category_meta|tojson }}
+  categoryMeta: {{ category_meta|tojson }},
+  sourceGroups: {{ source_groups|tojson }},
+  regulationsUrl: {{ regulations_url|tojson }}
 };
 </script>
 <script src="{{ asset_prefix }}/js/calendar-data.js"></script>

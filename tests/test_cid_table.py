@@ -2,11 +2,12 @@ from collections import Counter
 from datetime import datetime
 
 import config
-from cid_table import CID_CATEGORY_MAP, CID_EXCLUDED_SET, CID_NAME_MAP, CID_SITE_MAP, CID_TABLE
+from cid_table import CID_CATEGORY_MAP, CID_EXCLUDED_SET, CID_NAME_MAP, CID_SITE_MAP, CID_TABLE, REGULATION_CIDS
 import spiders.zuel_spider as sp
 from timeutils import TZ
 
 EXCLUDED = config.EXCLUDED_CATEGORY
+REGULATIONS = config.REGULATIONS_CATEGORY
 
 
 def test_cid_table_covers_all_sites_and_uses_formal_channels_or_excluded():
@@ -19,17 +20,20 @@ def test_cid_table_covers_all_sites_and_uses_formal_channels_or_excluded():
     for cid, (name, category) in ((cid, pair) for rows in CID_TABLE.values() for cid, pair in rows.items()):
         assert cid.isdigit(), cid
         assert name and isinstance(name, str)
-        assert category in allowed | {EXCLUDED}, (cid, category)
-    assert set(CID_CATEGORY_MAP.values()) == allowed | {EXCLUDED}
+        assert category in allowed | {EXCLUDED, REGULATIONS}, (cid, category)
+    assert set(CID_CATEGORY_MAP.values()) == allowed | {EXCLUDED, REGULATIONS}
     counts = Counter(CID_CATEGORY_MAP.values())
     assert counts["综合新闻"] >= 40 and counts["教学科研"] >= 50 and counts["讲座预告"] >= 15
-    assert counts[EXCLUDED] == len(CID_EXCLUDED_SET) >= 500
-    # 24 个来源站点每个都有至少一个正式内容频道，而不是只剩排除或兜底
+    assert counts[EXCLUDED] == len(CID_EXCLUDED_SET) == 517
+    assert counts[REGULATIONS] == len(REGULATION_CIDS) == 20
+    # 24 个来源站点每个都有至少一个七日资讯正式频道，而不是只剩排除、制度典藏或兜底
     for name in source_names:
         assert any(cat in allowed for _, cat in CID_TABLE[name].values()), name
-    # 不再有名为规章制度、其他资讯等的正式频道
-    for old in ("教科动态", "党建工作", "就业招聘", "规章制度", "其他资讯"):
+    # 规章制度是独立常驻典藏，不是七个七日资讯频道之一；其他旧频道名不再出现
+    for old in ("教科动态", "党建工作", "就业招聘", "其他资讯"):
         assert old not in allowed
+    assert REGULATIONS not in allowed and REGULATIONS not in config.CATEGORY_META
+    assert config.REGULATION_META["title"] == REGULATIONS
 
 
 def test_known_cid_assignments_from_actual_observation():
@@ -42,7 +46,7 @@ def test_known_cid_assignments_from_actual_observation():
         "19065": "党建群团", "19077": "讲座预告", "19080": "教学科研", "19082": "综合新闻",
         "10640": "教学科研", "10641": "师生远方", "15285": "通知公告", "8664": "通知公告", "8667": "师生远方",
         "364": "通知公告", "467": "师生远方", "5267": "综合新闻", "5741": "党建群团", "5749": EXCLUDED,
-        "4132": "就业实习", "5737": EXCLUDED, "17500": EXCLUDED, "4639": "通知公告",
+        "4132": "就业实习", "5737": REGULATIONS, "17500": EXCLUDED, "4639": "通知公告",
     }
     for cid, category in expected.items():
         assert CID_CATEGORY_MAP[cid] == category, (cid, CID_NAME_MAP[cid], category)
@@ -55,8 +59,11 @@ def test_known_cid_assignments_from_actual_observation():
 
 
 def test_excluded_cids_include_all_policy_and_static_columns():
-    expected_excluded = {"5737", "5865", "5866", "18011", "17473", "1120", "1157", "4123", "4135", "4152", "2768", "4845", "10903", "7025", "17645", "8593", "8630", "8631", "8632", "14584", "17079", "5749", "17500", "4120"}
+    # 5865 等已恢复为典藏，不再是排除项；真正的静态栏目仍全部排除
+    expected_excluded = {"17079", "5749", "17500", "4120", "8633"}
     assert expected_excluded <= CID_EXCLUDED_SET
+    assert REGULATION_CIDS <= set(CID_CATEGORY_MAP)
+    assert REGULATION_CIDS.isdisjoint(CID_EXCLUDED_SET)
     # 就业实习仍保留为正式频道（当前没有近期文章时前端自动隐藏）
     for cid in ("15675", "1125", "4132", "4144", "2780", "2783", "8626", "3786"):
         assert CID_CATEGORY_MAP[cid] == "就业实习" and cid not in CID_EXCLUDED_SET
@@ -77,9 +84,11 @@ def test_classification_depends_only_on_cid_not_title_or_source():
     assert sp.classify_by_cid(url) == "教学科研"
     assert sp.classify_by_cid("https://law.zuel.edu.cn/2026/1225/c99999a1/page.htm") is None
     assert sp.classify_by_cid("https://law.zuel.edu.cn/info/123.htm") is None
-    # 已登记但标记不收录的 cID 不是未知 cID：不返回分类，且被排除判断识别
+    # 原制度类 cID 归独立典藏：可识别为规章制度，但不是普通排除项，也不会进入七日资讯流
     policy = "https://jwc.zuel.edu.cn/2026/1225/c5737a1/page.htm"
-    assert sp.classify_by_cid(policy) is None and sp.is_excluded_url(policy) is True
+    assert sp.classify_by_cid(policy) == REGULATIONS
+    assert sp.is_regulation_url(policy) is True and sp.is_excluded_url(policy) is False
+    # 已登记但标记不收录的静态栏目不是未知 cID：不返回分类，且被排除判断识别
     static_page = "https://law.zuel.edu.cn/2026/1225/c17500a1/page.htm"
     assert sp.classify_by_cid(static_page) is None and sp.is_excluded_url(static_page) is True
     assert sp.is_excluded_url(url) is False

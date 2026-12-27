@@ -16,6 +16,9 @@ def client(tmp_path, monkeypatch):
     meta = tmp_path / "crawl_meta.json"
     monkeypatch.setattr(web, "DB_PATH", str(db))
     monkeypatch.setattr(web, "META_PATH", str(meta))
+    monkeypatch.setattr(web, "REGULATIONS_PATH", str(tmp_path / "regulations.json"))
+    monkeypatch.setattr(web, "REGULATION_META_PATH", str(tmp_path / "regulation_meta.json"))
+    monkeypatch.setattr(web, "DAILY_STATS_PATH", str(tmp_path / "daily_stats.json"))
     web.app.config.update(TESTING=True)
     web._is_refreshing = False
     web._last_summary = {}
@@ -55,7 +58,7 @@ def _sample_articles():
 
 
 def test_app_version_and_no_session_secret(client):
-    assert web.APP_VERSION == "1.3.6"
+    assert web.APP_VERSION == "1.4.0"
     assert web.app.secret_key is None
     assert not hasattr(web, "ADMIN_PASS")
     assert not hasattr(web, "FB_PATH")
@@ -124,6 +127,35 @@ def test_excluded_columns_never_enter_api_while_unknown_cid_keeps_fallback(clien
     assert [a["title"] for a in client.get("/api/articles?category=其他资讯").get_json()["articles"]] == ["来自一个尚未登记的新栏目动态"]
     assert client.get("/api/articles?category=规章制度").get_json()["total"] == 0
     assert client.get("/api/articles?category=教科动态").get_json()["total"] == 0
+
+
+def test_api_combines_three_filter_dimensions_and_reports_daily_tide_and_archive(client):
+    today = now_local().date()
+    rows = [
+        ("今天的教务通知", "https://jwc.zuel.edu.cn/2026/1227/c18411a1/page.htm", today.isoformat(), "教务部"),
+        ("两天前的教务通知", "https://jwc.zuel.edu.cn/2026/1227/c18411a2/page.htm", (today - timedelta(days=2)).isoformat(), "教务部"),
+        ("四天前的法学讲座", "https://law.zuel.edu.cn/2026/1227/c16305a3/page.htm", (today - timedelta(days=4)).isoformat(), "法学院"),
+        ("六天前的法学通知", "https://law.zuel.edu.cn/2026/1227/c16281a4/page.htm", (today - timedelta(days=6)).isoformat(), "法学院"),
+    ]
+    _write_articles(articles=[{"title": t, "url": u, "date": d, "source": s} for t, u, d, s in rows])
+    _fresh_meta()
+    atomic_write_json(web.DAILY_STATS_PATH, {today.isoformat(): {"surge": 16, "ebb": 1, "net": 15}})
+    atomic_write_json(web.REGULATIONS_PATH, [
+        {"title": "二〇二〇年的老制度", "url": "https://law.zuel.edu.cn/2020/0101/c17645a1/page.htm", "date": "2020-01-01", "source": "刑事司法学院", "column": "规章制度"},
+        {"title": "一句旧政策", "url": "https://www.gov.cn/zhengce/a.htm", "date": "2021-03-03", "source": "教务部", "column": "国家法规政策", "category": "错误分类"},
+    ])
+    for days, expected in [(1, 1), (3, 2), (5, 3), (7, 4)]:
+        d = client.get(f"/api/articles?days={days}").get_json()
+        assert d["total"] == expected and d["days"] == days
+    d = client.get("/api/articles?days=3&category=通知公告&source=教务部").get_json()
+    assert [a["title"] for a in d["articles"]] == ["今天的教务通知", "两天前的教务通知"]
+    assert d["daily"] == {"date": today.isoformat(), "surge": 16, "ebb": 1, "net": 15}
+    assert d["regulations_total"] == 2 and all(a["category"] != "规章制度" for a in d["articles"])
+    regs = client.get("/api/regulations").get_json()
+    assert regs["total"] == 2 and regs["sources"] == ["刑事司法学院", "教务部"]
+    assert all(a["category"] == "规章制度" for a in regs["regulations"])
+    page = client.get("/regulations").get_data(as_text=True)
+    assert "规章制度馆" in page and "不逐七日潮汐" in page and 'id="regList"' in page
 
 
 def test_api_preserves_full_title_and_leaves_display_clamp_to_frontend(client):

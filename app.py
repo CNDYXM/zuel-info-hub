@@ -11,6 +11,7 @@ from flask import Flask, jsonify, render_template, request, has_request_context
 from config import (
     PORT, SOURCES, CATEGORY_META, FALLBACK_CATEGORY, RECENT_DAYS, STALE_AFTER_HOURS,
     REFRESH_COOLDOWN_SECONDS, REFRESH_RATE_LIMIT, REFRESH_RATE_WINDOW_SECONDS,
+    REGULATIONS_CATEGORY, REGULATION_META, SOURCE_GROUPS,
 )
 from spiders.zuel_spider import classify_by_cid, is_excluded_url, run_spider
 from storage import read_json
@@ -19,6 +20,9 @@ from timeutils import TZ, filter_recent_articles, now_local, parse_first_seen
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "data", "articles.json")
 META_PATH = os.path.join(BASE_DIR, "data", "crawl_meta.json")
+REGULATIONS_PATH = os.path.join(BASE_DIR, "data", "regulations.json")
+REGULATION_META_PATH = os.path.join(BASE_DIR, "data", "regulation_meta.json")
+DAILY_STATS_PATH = os.path.join(BASE_DIR, "data", "daily_stats.json")
 
 app = Flask(__name__)
 app.json.ensure_ascii = False
@@ -31,8 +35,8 @@ _last_summary = {}
 _last_refresh_started = 0.0
 _refresh_hits = {}
 
-APP_VERSION = "1.3.6"
-DECLARATION_UPDATED = "2026-12-26"
+APP_VERSION = "1.4.0"
+DECLARATION_UPDATED = "2026-12-27"
 APP_AUTHOR = "江渡秋"
 
 
@@ -53,8 +57,52 @@ def load_articles():
             continue
         b = dict(a)
         b["category"] = classify_by_cid(b.get("url")) or FALLBACK_CATEGORY
+        if b["category"] == REGULATIONS_CATEGORY:
+            continue  # 制度典藏独立成库，永不混入七日资讯与涨退潮统计
         normalized.append(b)
     return normalized
+
+
+def load_regulations():
+    """加载历久常新的规章制度典藏；不受 7 日窗口限制，不参与退潮。"""
+    try:
+        data = read_json(REGULATIONS_PATH, [])
+    except (OSError, ValueError) as e:
+        print(f"读取规章制度库失败: {e}")
+        return []
+    if not isinstance(data, list):
+        return []
+    result = []
+    for a in data:
+        if not isinstance(a, dict) or not a.get("title") or not a.get("url"):
+            continue
+        b = dict(a)
+        b["category"] = REGULATIONS_CATEGORY
+        result.append(b)
+    result.sort(key=lambda a: (a.get("date") or "", a.get("source") or ""), reverse=True)
+    return result
+
+
+def get_regulation_meta():
+    try:
+        meta = read_json(REGULATION_META_PATH, {})
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def get_daily_stats(now=None):
+    """当日涨潮（新入藏）/退潮（满 7 日到期清除）；未巡览的日期自然从零开始。"""
+    now = now or now_local()
+    try:
+        stats = read_json(DAILY_STATS_PATH, {})
+    except (OSError, ValueError):
+        stats = {}
+    entry = stats.get(now.date().isoformat()) if isinstance(stats, dict) else None
+    entry = entry if isinstance(entry, dict) else {}
+    surge = max(0, int(entry.get("surge") or 0))
+    ebb = max(0, int(entry.get("ebb") or 0))
+    return {"date": now.date().isoformat(), "surge": surge, "ebb": ebb, "net": surge - ebb}
 
 
 def _load_meta():
@@ -135,6 +183,9 @@ def run_scrape():
         "elapsed_seconds": report.get("elapsed_seconds"),
         "processed_at": report.get("processed_at"),
         "error": report.get("error"),
+        "expired": report.get("expired", 0),
+        "daily": report.get("daily"),
+        "regulations_total": len(load_regulations()),
     }
 
 
@@ -224,16 +275,21 @@ def index():
                            api_base="/api",
                            asset_prefix="/static",
                            changelog_url="/changelog",
-                           disclaimer_url="/disclaimer")
+                           disclaimer_url="/disclaimer",
+                           regulations_url="/regulations",
+                           regulations_meta=REGULATION_META,
+                           source_groups=SOURCE_GROUPS)
 
 
 @app.route("/api/articles")
 def api_articles():
-    """获取近 7 日文章列表，支持分类、来源和搜索过滤。"""
+    """获取资讯列表；支持类别、单位、时间窗口（1/3/5/7 日）与关键词组合过滤。"""
     now = now_local()
     all_cached = load_articles()
-    articles = filter_recent_articles(all_cached, now=now, days=RECENT_DAYS)
-    recent_total = len(articles)
+    days_raw = request.args.get("days", str(RECENT_DAYS)).strip().lower()
+    days = {"today": 1, "1": 1, "3": 3, "5": 5, "7": 7}.get(days_raw, RECENT_DAYS)
+    articles = filter_recent_articles(all_cached, now=now, days=days)
+    recent_total = len(filter_recent_articles(all_cached, now=now, days=RECENT_DAYS))
     category = request.args.get("category", "")
     search = request.args.get("search", "").strip().lower()
     source = request.args.get("source", "")
@@ -255,8 +311,35 @@ def api_articles():
         "total": len(articles),
         "recent_total": recent_total,
         "cached_total": len(all_cached),
+        "days": days,
+        "daily": get_daily_stats(now),
+        "regulations_total": len(load_regulations()),
     })
     return jsonify(payload)
+
+
+@app.route("/api/regulations")
+def api_regulations():
+    """独立制度典藏：全部历史条目，不受 7 日时效限制。"""
+    items = load_regulations()
+    meta = get_regulation_meta()
+    return jsonify({
+        "regulations": items,
+        "total": len(items),
+        "sources": sorted({a.get("source") for a in items if a.get("source")}),
+        "last_update": meta.get("last_success"),
+        "category": REGULATIONS_CATEGORY,
+        "meta": REGULATION_META,
+    })
+
+
+@app.route("/regulations")
+def regulations_page():
+    """案头规章：独立于七日潮讯的常驻制度库。"""
+    return render_template("regulations.html", version=APP_VERSION, author=APP_AUTHOR,
+                           regulations_meta=REGULATION_META, static_mode=False,
+                           api_base="/api", asset_prefix="/static", home_url="/",
+                           changelog_url="/changelog", disclaimer_url="/disclaimer")
 
 
 @app.route("/api/sources")

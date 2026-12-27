@@ -15,17 +15,19 @@ import os
 import re
 import time
 from datetime import date, datetime, timedelta
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 
-from cid_table import CID_CATEGORY_MAP, CID_EXCLUDED_SET
+from cid_table import CID_CATEGORY_MAP, CID_EXCLUDED_SET, REGULATION_CIDS
 from config import (
     FALLBACK_CATEGORY,
     MIN_HEALTHY_SITE_RATIO,
     CRAWL_DELAY_SECONDS,
     RECENT_DAYS,
+    REGULATION_COLUMNS,
+    REGULATIONS_CATEGORY,
 )
 from storage import atomic_write_json, read_json
 from timeutils import (
@@ -226,13 +228,18 @@ def extract_cid(url):
 
 
 def is_excluded_url(url):
-    """cID 已登记但明确标记为“不收录”（静态介绍、下载、制度文件等）时返回 True。"""
+    """cID 已登记但明确标记为“不收录”（静态介绍、下载、联系方式等）时返回 True。"""
     cid = extract_cid(url)
     return bool(cid and cid in CID_EXCLUDED_SET)
 
 
+def is_regulation_url(url):
+    """是否属于独立常驻的“规章制度”典藏（不进七日资讯流，不随七日退潮）。"""
+    return extract_cid(url) in REGULATION_CIDS
+
+
 def classify_by_cid(url):
-    """只按 URL 中的 cID 查表分类；不收录、未知 cID 或无 cID 返回 None。调用方须先用 is_excluded_url 过滤。"""
+    """只按 URL 中的 cID 查表分类；七个资讯频道或独立的“规章制度”；忽略/未知返回 None。"""
     cid = extract_cid(url)
     if not cid or cid in CID_EXCLUDED_SET:
         return None
@@ -250,7 +257,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
         for a in soup.select(sel):
             href = norm_url(a.get("href", ""), base_url)
             title = extract_anchor_title(a)
-            if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href):
+            if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href) or is_regulation_url(href):
                 continue
             if not is_article(href, title) or not is_recent_url(href):
                 continue
@@ -274,7 +281,7 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
         for a in soup.find_all("a", href=True):
             href = norm_url(a.get("href", ""), base_url)
             title = extract_anchor_title(a)
-            if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href):
+            if not href or not title or len(title) < 5 or href in seen or is_excluded_url(href) or is_regulation_url(href):
                 continue
             if not is_article(href, title) or not is_recent_url(href):
                 continue
@@ -292,6 +299,96 @@ def bs_extract_links(soup, base_url, src_name, src_cat):
                 break
 
     return links
+
+
+# ── 规章制度典藏：历史全量、不设时效、永不退潮 ──
+_DATE_IN_TEXT = re.compile(r"(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})")
+
+
+def _display_date(text):
+    """取列表项中最后一个合法展示日期；它比 URL 路径日期更贴近来源当前标注的发布日期。"""
+    for m in reversed(list(_DATE_IN_TEXT.finditer(text or ""))):
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        except ValueError:
+            continue
+    return ""
+
+
+def bs_extract_regulation_links(soup, base_url, src_name, column):
+    """从制度栏目主列表抽取全部历史条目：校内文章、政策外链、栏目中的 PDF 附件均可入藏。
+
+    column 为 REGULATION_COLUMNS 中的一项：cid 是目标栏目；allow_child 用于学校教学管理文件
+    （5866）这类父栏目下再分“语言文字”等子栏目的情况；仅扫描主内容容器，避免导航/友链噪声。
+    """
+    main = soup.select_one(".col_news_list") or soup.select_one(".news_list")
+    if main is None:
+        return []
+    target = str(column.get("cid") or "")
+    allow_child = bool(column.get("allow_child"))
+    label = str(column.get("label") or "")
+    items, seen = [], set()
+
+    def consume(anchor, container, external=False):
+        href = urljoin(base_url, (anchor.get("href") or "").strip())
+        if not href.startswith(("http://", "https://")):
+            return
+        path_lower = urlparse(href).path.lower()
+        is_pdf = path_lower.endswith(".pdf") and "/_upload/" in path_lower
+        cid = extract_cid(href)
+        if not (external or (cid == target) or (allow_child and cid) or is_pdf):
+            return
+        title = (anchor.get("title") or "").strip() or anchor.get_text(" ", strip=True)
+        title = " ".join(title.split())
+        if is_pdf and title.lower().endswith(".pdf"):
+            title = title[:-4].rstrip()
+        if len(title) < 4 or href in seen:
+            return
+        display = container.get_text(" ", strip=True) if container else ""
+        dt = _display_date(display) or extract_date("", href)
+        title = re.sub(r"^(?:20\d{2})[-/.]\d{1,2}[-/.]\d{1,2}\s*", "", title)
+        title = clean_title(title).strip()
+        if len(title) < 4:
+            return
+        seen.add(href)
+        items.append({
+            "title": title,
+            "url": href,
+            "date": dt,
+            "source": src_name,
+            "category": REGULATIONS_CATEGORY,
+            "column": label,
+            "column_cid": target,
+        })
+
+    policy_blocks = main.select(".jzlb")
+    if policy_blocks:
+        for block in policy_blocks:
+            a = block.find("a", href=True)
+            if a is not None:
+                consume(a, block, external=True)
+    else:
+        for a in main.select("a[href]"):
+            consume(a, a.find_parent("li") or a.parent)
+    return items
+
+
+def _next_regulation_page(soup, page_url):
+    """只跟随主列表分页条的“下一页”；javascript:void(0) 的末页返回 None。"""
+    main = soup.select_one(".col_news_list") or soup.select_one(".news_list")
+    if main is None:
+        return None
+    for cls in ("next", "last"):
+        a = main.select_one(f".page_nav a.{cls}[href]")
+        if a is None:
+            continue
+        href = (a.get("href") or "").strip()
+        if not href or href.startswith("#") or href.lower().startswith("javascript:"):
+            continue
+        nxt = urljoin(page_url, href)
+        if urlparse(nxt).hostname == urlparse(page_url).hostname and extract_cid(nxt) is None:
+            return nxt
+    return None
 
 
 # ── Stealth 脚本：隐藏 Playwright 自动化特征，绕过反爬检测 ──
@@ -339,6 +436,7 @@ FALLBACK_LIST_PATHS = {
 
 # 并发控制
 MAX_CONCURRENT = 6
+MAX_REGULATION_PAGES = 30   # 单个制度栏目最多翻阅页数，防止异常分页死循环
 
 # 图片/媒体/字体/样式表不参与正文抽取；document/script/xhr/fetch 必须放行，盾页才能解密
 BLOCKED_RESOURCE_TYPES = frozenset({"image", "media", "font", "stylesheet"})
@@ -425,6 +523,8 @@ async def _crawl_one_async(name, url, cat, i, total, context, request_times=None
         "error": None,
         "articles": [],
         "fallback_errors": [],
+        "regulations": [],
+        "regulation_errors": [],
     }
     page = None
     try:
@@ -458,7 +558,30 @@ async def _crawl_one_async(name, url, cat, i, total, context, request_times=None
 
         result["articles"] = deduped
         result["ok"] = True
-        print(f"  [{i}/{total}] {name} + {len(deduped)} 条")
+
+        # 独立常驻典藏：只针对制度栏目翻阅历史全部分页；失败仅记录在制度错误中，不回滚七日讯息。
+        regulations = []
+        for column in REGULATION_COLUMNS.get(name, []):
+            page_url = url.rstrip("/") + "/" + column["path"].lstrip("/")
+            visited = set()
+            for _ in range(MAX_REGULATION_PAGES):
+                if page_url in visited:
+                    break
+                visited.add(page_url)
+                try:
+                    await _goto_and_wait(page, page_url, request_times, 25000)
+                    page_html = await page.content()
+                    page_soup = BeautifulSoup(page_html, "html.parser")
+                    regulations.extend(bs_extract_regulation_links(page_soup, page_url, name, column))
+                    next_url = _next_regulation_page(page_soup, page_url)
+                except Exception as e:
+                    result["regulation_errors"].append({"url": page_url, "error": _format_error(e)})
+                    break
+                if not next_url or next_url in visited:
+                    break
+                page_url = next_url
+        result["regulations"] = regulations
+        print(f"  [{i}/{total}] {name} + {len(deduped)} 条资讯 · {len(regulations)} 条制度")
     except Exception as e:
         msg = _format_error(e)
         result["error"] = msg
@@ -501,39 +624,55 @@ def _article_day(article):
     return parse_article_date(article.get("date")) or date.min
 
 
-def _merge_articles(site_results, old_articles, now):
+def _merge_articles(site_results, old_articles, now, legacy_first_seen=None):
     now_iso = now.isoformat(timespec="seconds")
+    legacy_first_seen = legacy_first_seen or now_iso
+    old_by_url = {a.get("url"): a for a in old_articles if isinstance(a, dict) and a.get("url")}
     merged = {}
 
-    # 新抓条目：有效日期保留原字段；无日期/“近日”补 first_seen；过旧日期丢弃
+    # 新抓条目：有效日期保留原字段；每条都记录首次发现时间（已有缓存保留原值）；过旧日期丢弃
     for result in site_results:
         for raw in result.get("articles", []):
-            if not raw.get("url") or is_excluded_url(raw["url"]):
+            url = raw.get("url")
+            if not url or is_excluded_url(url):
                 continue
+            category = classify_by_cid(url) or FALLBACK_CATEGORY
+            if category == REGULATIONS_CATEGORY:
+                continue  # 制度典藏由独立档案维护，不混入七日潮讯
             a = dict(raw)
+            prior = old_by_url.get(url)
+            if prior:
+                # 旧版缓存尚无 first_seen 时回填上次成功巡览时间；首次见到的 URL 才记为今天
+                a["first_seen"] = prior.get("first_seen") or legacy_first_seen
+            else:
+                a["first_seen"] = now_iso
             if parse_article_date(a.get("date")) is None:
                 a["date"] = "近日"
-                a["first_seen"] = now_iso
             elif not _is_recent(a, now):
                 continue
-            a["category"] = classify_by_cid(a["url"]) or FALLBACK_CATEGORY
-            merged[a["url"]] = a
+            a["category"] = category
+            merged[url] = a
 
     # 旧缓存：新抓同 URL 优先；有效日期按近 N 个自然日过滤，旧“近日”必须有窗口内 first_seen
     for raw in old_articles:
         url = raw.get("url")
         if not url or url in merged or is_excluded_url(url):
             continue
+        category = classify_by_cid(url) or FALLBACK_CATEGORY
+        if category == REGULATIONS_CATEGORY:
+            continue
         a = dict(raw)
         if not _is_recent(a, now):
             continue
+        if not a.get("first_seen"):
+            a["first_seen"] = legacy_first_seen
         # 旧缓存标题也重新做无损清洗（去遗留日期前缀/尾部日程），已截短的旧标题由新抓结果覆盖
         a["title"] = clean_title(a.get("title", ""))
         title = a.get("title", "")
         if not title or not is_article(url, title):
             continue
         # 旧缓存也一律按 cID 重算：修改表格后无需清缓存，旧的标题关键词分类会被覆盖
-        a["category"] = classify_by_cid(url) or FALLBACK_CATEGORY
+        a["category"] = category
         merged[url] = a
 
     # 同标题只留日期最新的一条；同日保留先出现的（新抓优先于旧缓存）
@@ -554,6 +693,53 @@ def _merge_articles(site_results, old_articles, now):
     return final
 
 
+def _merge_regulations(site_results, old_regulations):
+    """制度典藏只增不减：保留历次入藏记录，新抓结果按 URL 更新；不受 7 日窗口限制。"""
+    by_url = {}
+    for raw in old_regulations or []:
+        if not isinstance(raw, dict) or not raw.get("url") or not raw.get("title"):
+            continue
+        a = dict(raw)
+        a["category"] = REGULATIONS_CATEGORY
+        by_url[a["url"]] = a
+    old_urls = set(by_url)
+    columns_ok, errors = 0, []
+    for result in site_results:
+        if not isinstance(result, dict):
+            continue
+        if "regulations" in result:
+            columns_ok += 1
+        errors.extend(result.get("regulation_errors") or [])
+        for raw in result.get("regulations") or []:
+            if not isinstance(raw, dict) or not raw.get("url") or not raw.get("title"):
+                continue
+            a = dict(raw)
+            a["category"] = REGULATIONS_CATEGORY
+            by_url[a["url"]] = a
+    merged = sorted(by_url.values(), key=lambda a: (a.get("date") or "", a.get("source") or ""), reverse=True)
+    return merged, len(set(by_url) - old_urls), columns_ok, errors
+
+
+def _update_daily_stats(output_path, now, added_count, expired_count):
+    """按北京时间自然日累计涨潮（新入藏）与退潮（满 7 日自然到期清除），多次巡览不重复计数。"""
+    path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "daily_stats.json")
+    try:
+        stats = read_json(path, {})
+    except Exception:
+        stats = {}
+    if not isinstance(stats, dict):
+        stats = {}
+    key = now.date().isoformat()
+    entry = stats.get(key) if isinstance(stats.get(key), dict) else {}
+    surge = int(entry.get("surge") or 0) + max(0, int(added_count))
+    ebb = int(entry.get("ebb") or 0) + max(0, int(expired_count))
+    stats[key] = {"surge": surge, "ebb": ebb, "net": surge - ebb, "updated_at": now.isoformat(timespec="seconds")}
+    for old_key in sorted(stats)[:-180]:
+        stats.pop(old_key, None)
+    atomic_write_json(path, stats, indent=2)
+    return stats[key]
+
+
 def _finalize_crawl(sources, site_results, output_path, now, started_at):
     """统计、合并、健康判定并写盘。
 
@@ -564,6 +750,12 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
     sites_total = len(sources)
     old_articles, cache_error = _load_cached_articles(output_path)
     old_count = len(old_articles)
+    meta_path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "crawl_meta.json")
+    try:
+        old_meta = read_json(meta_path, {})
+    except Exception:
+        old_meta = {}
+    legacy_first_seen = old_meta.get("last_success") if isinstance(old_meta, dict) else None
 
     sites_failed = [
         {"name": r["name"], "error": r.get("error") or "未知错误"}
@@ -573,7 +765,7 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
     sites_empty = [r["name"] for r in site_results if r.get("ok") and not r.get("articles")]
     sites_with_articles = sum(1 for r in site_results if r.get("ok") and r.get("articles"))
     raw_count = sum(len(r.get("articles") or []) for r in site_results)
-    final_articles = _merge_articles(site_results, old_articles, now)
+    final_articles = _merge_articles(site_results, old_articles, now, legacy_first_seen=legacy_first_seen)
     merged_count = len(final_articles)
 
     report = {
@@ -591,6 +783,8 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
         "error": None,
         "added": 0,
         "deleted": 0,
+        "expired": 0,
+        "daily": None,
         "cache_error": cache_error,
         "site_results": [
             {
@@ -640,10 +834,49 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
     report["total"] = len(final_articles)
     report["added"] = len(new_urls - old_urls)
     report["deleted"] = len(old_urls - new_urls)
+    # 退潮只统计“今日因超过 7 日窗口而自然到期”的旧条目；来源临时撤稿/同题去重不算退潮
+    old_by_url = {a.get("url"): a for a in old_articles if isinstance(a, dict) and a.get("url")}
+    expired_today = sum(1 for url, a in old_by_url.items() if url not in new_urls and not _is_recent(a, now))
+    report["expired"] = expired_today
+    try:
+        report["daily"] = _update_daily_stats(output_path, now, report["added"], expired_today)
+    except Exception as e:
+        report["daily_error"] = f"文章已写入，但当日涨退潮统计更新失败：{_format_error(e)}"
+        print(f"! {report['daily_error']}")
     report["elapsed_seconds"] = round(time.monotonic() - started_at, 2)
     report["error"] = None
 
-    meta_path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "crawl_meta.json")
+    archive_path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "regulations.json")
+    try:
+        old_regulations = read_json(archive_path, []) or []
+    except Exception:
+        old_regulations = []
+    if not isinstance(old_regulations, list):
+        old_regulations = []
+    archive_attempted = any(isinstance(r, dict) and "regulations" in r for r in site_results)
+    if archive_attempted or old_regulations:
+        merged_regs, regs_added, archive_sites, archive_errors = _merge_regulations(site_results, old_regulations)
+        report["regulations_total"] = len(merged_regs)
+        report["regulations_added"] = regs_added
+        report["regulation_errors"] = archive_errors
+        if archive_attempted:
+            try:
+                atomic_write_json(archive_path, merged_regs, indent=2)
+                archive_meta = {
+                    "last_success": report["processed_at"],
+                    "total": len(merged_regs),
+                    "sources": len({a.get("source") for a in merged_regs if a.get("source")}),
+                    "added": regs_added,
+                    "sites_attempted": archive_sites,
+                    "errors": archive_errors,
+                }
+                atomic_write_json(os.path.join(os.path.dirname(os.path.abspath(output_path)), "regulation_meta.json"), archive_meta, indent=2)
+            except Exception as e:
+                report["archive_error"] = f"资讯已写入，但制度典藏写入失败：{_format_error(e)}"
+                print(f"! {report['archive_error']}")
+    else:
+        report.setdefault("regulations_total", len(old_regulations))
+
     meta = {
         "last_success": report["processed_at"],
         "sites_total": sites_total,
@@ -656,6 +889,9 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
         "merged_count": merged_count,
         "added": report["added"],
         "deleted": report["deleted"],
+        "expired": expired_today,
+        "daily": report.get("daily"),
+        "regulations_total": report.get("regulations_total", len(old_regulations)),
     }
     try:
         atomic_write_json(meta_path, meta, indent=2)

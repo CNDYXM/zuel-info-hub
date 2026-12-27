@@ -5,12 +5,18 @@ const ZUEL_CONFIG = window.ZUEL_CONFIG || {};
 const STATIC_MODE = Boolean(ZUEL_CONFIG.staticMode);
 const API_BASE = ZUEL_CONFIG.apiBase || 'api';
 const CATEGORY_META = ZUEL_CONFIG.categoryMeta || {};
+const SOURCE_GROUPS_CONFIG = Array.isArray(ZUEL_CONFIG.sourceGroups) ? ZUEL_CONFIG.sourceGroups : [];
+const TIME_RANGES = Object.freeze({ 1: '今日', 3: '近3日', 5: '近5日', 7: '近7日' });
 
-// ── 全局状态 ──
+// ── 全局状态：类别 × 单位 × 时间，维度内单选，维度间取交集 ──
 let rawArticles = [];
 let knownSources = [];
+let knownSourceGroups = [];
 let currentCategory = "";
 let currentSource = "";
+let currentTimeRange = 7;
+let dailyMeta = { date: '', surge: 0, ebb: 0, net: 0 };
+let regulationsTotal = 0;
 let isRefreshing = false;
 let refreshPollTimer = null;
 let dataMeta = { last_update: '', is_stale: false, age_hours: null, data_status: '' };
@@ -125,7 +131,19 @@ function renderLoadError(){
   if(list) list.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div>残卷难展</div>';
 }
 
+function applySourceGroups(groups){
+  knownSourceGroups = groups.filter(function(g){ return g && Array.isArray(g.sources) && g.sources.length; });
+  knownSources = [];
+  knownSourceGroups.forEach(function(g){ g.sources.forEach(function(n){ if(knownSources.indexOf(n) === -1) knownSources.push(n); }); });
+  if(!knownSourceGroups.length && knownSources.length) knownSourceGroups = [{ label: '全部单位', sources: knownSources.slice() }];
+}
+
 async function loadSources(){
+  if(SOURCE_GROUPS_CONFIG.length){
+    applySourceGroups(SOURCE_GROUPS_CONFIG.map(function(g){ return { label: g[0], sources: g[1] }; }));
+    renderSourceMenu();
+    return;
+  }
   try{
     const r = await fetch(`${API_BASE}/sources`);
     if(!r.ok) throw new Error('sources request failed');
@@ -134,32 +152,67 @@ async function loadSources(){
     const all = new Set();
     Object.keys(groups).forEach(function(key){
       const arr = groups[key];
-      if(Array.isArray(arr)){
-        arr.forEach(function(name){
-          if(typeof name === 'string' && name) all.add(name);
-        });
-      }
+      if(Array.isArray(arr)) arr.forEach(function(name){ if(typeof name === 'string' && name) all.add(name); });
     });
     knownSources = Array.from(all);
+    knownSourceGroups = knownSources.length ? [{ label: '全部单位', sources: knownSources.slice() }] : [];
     renderSourceMenu();
   }catch(e){
     if(!knownSources.length) renderSourceMenu();
   }
 }
 
+// 单位维度的可选数量：受“类别 + 时间”约束，但不受当前单位自身约束，便于平滑换一个单位比较。
 function renderSourceMenu(){
   const menu = document.getElementById('srcMenu');
   if(!menu) return;
+  const srcBtn = document.querySelector('.src-btn');
+  if(srcBtn){
+    srcBtn.classList.toggle('active', Boolean(currentSource));
+    srcBtn.title = currentSource ? '当前单位：' + currentSource + '（点击可更换）' : '按单位筛选：校级部门 / 教学学院';
+  }
+  const scope = rawArticles.filter(function(a){
+    return a && typeof a === 'object'
+      && (!currentCategory || getArticleCategory(a) === currentCategory)
+      && articleWithinDays(a, currentTimeRange);
+  });
+  const counts = Object.create(null);
+  scope.forEach(function(a){ const s = String(a.source || ''); counts[s] = (counts[s] || 0) + 1; });
   const frag = document.createDocumentFragment();
-  knownSources.forEach(function(name){
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'src-item' + (currentSource === name ? ' active' : '');
-    btn.textContent = name;
-    btn.dataset.source = name;
-    btn.setAttribute('aria-pressed', currentSource === name ? 'true' : 'false');
-    btn.addEventListener('click', function(){ filterBySource(name); });
-    frag.appendChild(btn);
+  const head = document.createElement('div');
+  head.className = 'src-menu-head';
+  const title = document.createElement('span');
+  title.textContent = '按单位筛选 · 24 个官网';
+  head.appendChild(title);
+  if(currentSource){
+    const clear = document.createElement('button');
+    clear.type = 'button'; clear.className = 'src-clear'; clear.textContent = '不限单位';
+    clear.addEventListener('click', function(){ filterBySource(currentSource); });
+    head.appendChild(clear);
+  }
+  frag.appendChild(head);
+  knownSourceGroups.forEach(function(group){
+    const sec = document.createElement('div'); sec.className = 'src-group';
+    const h = document.createElement('div'); h.className = 'src-group-title';
+    h.textContent = group.label + ' · ' + group.sources.length;
+    sec.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'src-group-list';
+    group.sources.forEach(function(name){
+      const cnt = counts[name] || 0;
+      const active = currentSource === name;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'src-item' + (active ? ' active' : '') + (!cnt && !active ? ' is-empty' : '');
+      btn.dataset.source = name;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.title = name + '：当前其他条件下 ' + cnt + ' 篇';
+      const label = document.createElement('span'); label.className = 'src-name'; label.textContent = name;
+      const num = document.createElement('span'); num.className = 'src-count'; num.textContent = String(cnt);
+      btn.append(label, num);
+      btn.addEventListener('click', function(){ filterBySource(name); });
+      grid.appendChild(btn);
+    });
+    sec.appendChild(grid); frag.appendChild(sec);
   });
   menu.replaceChildren(frag);
 }
@@ -181,6 +234,12 @@ async function loadAllData(){
       age_hours: d && d.age_hours != null ? d.age_hours : null,
       data_status: d && d.data_status ? String(d.data_status) : ''
     };
+    const dm = d && d.daily && typeof d.daily === 'object' ? d.daily : {};
+    dailyMeta = { date: String(dm.date || ''), surge: Math.max(0, Number(dm.surge) || 0), ebb: Math.max(0, Number(dm.ebb) || 0) };
+    dailyMeta.net = dailyMeta.surge - dailyMeta.ebb;
+    regulationsTotal = Math.max(0, Number(d && d.regulations_total) || 0);
+    const regTotalEl = document.getElementById('regTotal');
+    if(regTotalEl) regTotalEl.textContent = String(regulationsTotal);
     lastDataLoadedAt = Date.now();
     updateDataStatus();
     renderAll();
@@ -238,12 +297,40 @@ function getSearchTerm(){
   return input && typeof input.value === 'string' ? input.value.trim().toLowerCase() : '';
 }
 
+// 时间窗口按北京时间自然日：全部比较 YYYY-MM-DD；无日期动态以 first_seen 的北京日期为准。
+function beijingToday(){
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+function shiftDayKey(day, offset){
+  const d = new Date(day + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+function getArticleDay(a){
+  const raw = a && a.date != null ? String(a.date).trim().replace(/\//g, '-') : '';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  if(raw === '近日' && a.first_seen) {
+    const fs = String(a.first_seen).slice(0, 10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(fs)) return fs;
+  }
+  return '';
+}
+function articleWithinDays(a, days){
+  const range = TIME_RANGES[days] ? Number(days) : 7;
+  const day = getArticleDay(a);
+  if(!day) return false;
+  const today = beijingToday();
+  return day >= shiftDayKey(today, -(range - 1)) && day <= shiftDayKey(today, 1);
+}
+function getTimeLabel(days){ return TIME_RANGES[days] || TIME_RANGES[7]; }
+
 function filterArticles(){
   const q = getSearchTerm();
   return rawArticles.filter(function(a){
     if(!a || typeof a !== 'object') return false;
     if(currentSource && a.source !== currentSource) return false;
     if(currentCategory && getArticleCategory(a) !== currentCategory) return false;
+    if(!articleWithinDays(a, currentTimeRange)) return false;
     if(q){
       const title = a.title == null ? '' : String(a.title).toLowerCase();
       const source = a.source == null ? '' : String(a.source).toLowerCase();
@@ -254,6 +341,7 @@ function filterArticles(){
 }
 
 function renderAll(){
+  updateActiveFilters();
   renderStats();
   renderArticles();
 }
@@ -342,13 +430,34 @@ function renderMobileOverview(total, counts, cats, tide){
   }
 }
 
-function renderStats(){
-  const scoped = rawArticles.filter(function(a){
-    return a && typeof a === 'object' && (!currentSource || a.source === currentSource);
+function renderDailyFlow(){
+  const surge = Math.max(0, Number(dailyMeta.surge) || 0);
+  const ebb = Math.max(0, Number(dailyMeta.ebb) || 0);
+  const net = surge - ebb;
+  const set = function(id, text){ const el = document.getElementById(id); if(el) el.textContent = text; };
+  set('distSurge', '+' + surge);
+  set('distEbb', '−' + ebb);
+  set('moSurge', '+' + surge);
+  set('moEbb', '−' + ebb);
+  ['distNet', 'moNet'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.textContent = (net > 0 ? '+' : net < 0 ? '−' : '') + Math.abs(net);
+    el.classList.toggle('positive', net > 0);
+    el.classList.toggle('negative', net < 0);
   });
-  const total = scoped.length;
+}
+
+function renderStats(){
+  // 分布口径 = 当前单位 × 当前时间窗口，刻意不应用“当前类别”，这样分类占比仍可作选择类别的参照。
+  const distScope = rawArticles.filter(function(a){
+    return a && typeof a === 'object'
+      && (!currentSource || a.source === currentSource)
+      && articleWithinDays(a, currentTimeRange);
+  });
+  const total = distScope.length;
   const counts = Object.create(null);
-  scoped.forEach(function(a){
+  distScope.forEach(function(a){
     const cat = getArticleCategory(a);
     counts[cat] = (counts[cat] || 0) + 1;
   });
@@ -357,11 +466,13 @@ function renderStats(){
     if (b === '其他资讯') return -1;
     return counts[b]-counts[a];
   });
+  // 已选类别在新单位/时间下恰好为 0 时仍保留胶囊，避免“选了却看不见”的失焦。
+  const pillCats = cats.slice();
+  if(currentCategory && pillCats.indexOf(currentCategory) === -1){ counts[currentCategory] = 0; pillCats.push(currentCategory); }
 
   const categoryList = document.getElementById('categoryList');
   if(categoryList){
     const frag = document.createDocumentFragment();
-
     const allBtn = document.createElement('button');
     allBtn.type = 'button';
     allBtn.className = 'cat-pill' + (!currentCategory ? ' active' : '');
@@ -375,7 +486,7 @@ function renderStats(){
     allBtn.addEventListener('click', function(){ filterByCategory(allBtn, ''); });
     frag.appendChild(allBtn);
 
-    cats.forEach(function(cat){
+    pillCats.forEach(function(cat){
       const active = currentCategory === cat;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -396,14 +507,41 @@ function renderStats(){
   }
   requestAnimationFrame(updateCatRail);
 
+  // 时间窗口：各选项数量按“当前类别 × 当前单位”预估，方便直接比较不同窗口的规模。
+  const timeBase = rawArticles.filter(function(a){
+    return a && typeof a === 'object'
+      && (!currentSource || a.source === currentSource)
+      && (!currentCategory || getArticleCategory(a) === currentCategory);
+  });
+  document.querySelectorAll('.time-pill').forEach(function(btn){
+    const days = Number(btn.dataset.days) || 7;
+    const cnt = timeBase.filter(function(a){ return articleWithinDays(a, days); }).length;
+    const count = document.createElement('span');
+    count.className = 'time-count';
+    count.textContent = String(cnt);
+    btn.replaceChildren(document.createTextNode(getTimeLabel(days)), count);
+    const active = currentTimeRange === days;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.title = getTimeLabel(days) + '内发布：' + cnt + ' 篇';
+  });
+  renderSourceMenu();
+
   const categoryDist = document.getElementById('categoryDist');
   if(categoryDist){
     const frag = document.createDocumentFragment();
+    if(!cats.length){
+      const empty = document.createElement('div'); empty.className = 'dist-empty'; empty.textContent = '当期暂无资讯入账';
+      frag.appendChild(empty);
+    }
     cats.forEach(function(cat){
       const cnt = counts[cat];
       const pct = total > 0 ? Math.round(cnt / total * 100) : 0;
-      const row = document.createElement('div');
-      row.className = 'stat-item';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'stat-item dist-item' + (currentCategory === cat ? ' is-current' : '');
+      row.title = '点击按「' + cat + '」筛选';
+      row.setAttribute('aria-pressed', currentCategory === cat ? 'true' : 'false');
       const label = document.createElement('span');
       label.className = 'label';
       label.textContent = getCategoryIcon(cat) + ' ' + cat;
@@ -412,6 +550,7 @@ function renderStats(){
       value.textContent = cnt + ' (' + pct + '%)';
       row.appendChild(label);
       row.appendChild(value);
+      row.addEventListener('click', function(){ filterByCategory(null, cat); });
       frag.appendChild(row);
     });
     categoryDist.replaceChildren(frag);
@@ -422,12 +561,19 @@ function renderStats(){
   const distCats = document.getElementById('distCats');
   if(distCats) distCats.textContent = String(cats.length);
 
-  const tide = getTide(total);
+  // 巡潮始终观察 7 日信息量（可按单位），不因切到“今日”而把正常的一天误判为低潮。
+  const tideScope = rawArticles.filter(function(a){
+    return a && typeof a === 'object' && (!currentSource || a.source === currentSource);
+  });
+  const tide = getTide(tideScope.length);
   const statTide = document.getElementById('statTide');
   if(statTide){
     statTide.textContent = tide.icon + ' ' + tide.level;
     statTide.style.color = tide.color;
   }
+  renderDailyFlow();
+  const moTotalLabel = document.getElementById('moTotalLabel');
+  if(moTotalLabel) moTotalLabel.textContent = currentTimeRange === 7 ? '近七日今存' : getTimeLabel(currentTimeRange) + '今存';
   renderMobileOverview(total, counts, cats, tide);
 }
 
@@ -532,6 +678,7 @@ function updateActiveFilters(){
   const wrap = document.getElementById('activeFilters');
   const ca = document.getElementById('chipCategory');
   const cs = document.getElementById('chipSource');
+  const ct = document.getElementById('chipTime');
   if(!wrap || !ca || !cs) return;
   let show = false;
   if(currentCategory){
@@ -544,11 +691,20 @@ function updateActiveFilters(){
     ca.style.display = 'none';
   }
   if(currentSource){
-    cs.textContent = '📌 ' + currentSource;
+    cs.textContent = '🏷️ ' + currentSource;
     cs.style.display = 'inline-block';
     show = true;
   }else{
     cs.style.display = 'none';
+  }
+  if(ct){
+    if(currentTimeRange !== 7){
+      ct.textContent = '⏳ ' + getTimeLabel(currentTimeRange);
+      ct.style.display = 'inline-block';
+      show = true;
+    }else{
+      ct.style.display = 'none';
+    }
   }
   wrap.style.display = show ? 'flex' : 'none';
 }
@@ -590,9 +746,19 @@ function filterBySource(source){
   renderArticles();
 }
 
+function filterByTime(days){
+  days = Number(days);
+  if(!TIME_RANGES[days]) return;
+  currentTimeRange = days;
+  updateActiveFilters();
+  renderStats();
+  renderArticles();
+}
+
 function clearFilters(){
   currentCategory = '';
   currentSource = '';
+  currentTimeRange = 7;
   const srcBtn = document.querySelector('.src-btn');
   if(srcBtn) srcBtn.classList.remove('active');
   document.querySelectorAll('.src-item').forEach(function(btn){
