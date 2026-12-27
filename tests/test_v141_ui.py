@@ -21,7 +21,7 @@ def test_time_labels_end_with_all_and_no_near7_visible_label():
 def test_right_panel_has_no_scrollbar_and_compact_tide_not_boxes():
     css = _read("static/css/index.css")
     index = _read("templates/index.html")
-    assert ".right-panel{max-height:none!important;overflow:visible!important;scrollbar-width:none}" in css
+    assert ".right-panel{top:var(--right-panel-top,170px);max-height:none!important;overflow:visible!important;scrollbar-width:none}" in css
     assert ".right-panel::-webkit-scrollbar{display:none;width:0;height:0}" in css
     # 旧的盒式指标与顶部大横幅都已从模板、脚本、样式中移除
     for dead in (".tide-flow-item", ".rb-seal", ".regulations-banner", ".rb-count"):
@@ -29,7 +29,7 @@ def test_right_panel_has_no_scrollbar_and_compact_tide_not_boxes():
     for dead in ('class="tide-flow-item', 'class="regulations-banner', 'id="regTotal"'):
         assert dead not in index, dead
     assert "regulations-banner" not in _read("static/js/index.js")
-    for token in (".tide-flow{margin-top:10px;padding-top:9px", ".flow-head{display:flex", ".flow-pair{display:flex", ".flow-sep{width:1px", ".mo-flow{display:flex;align-items:center;gap:8px"):
+    for token in (".tide-flow{display:flex;align-items:center", ".flow-stat{display:inline-flex", ".flow-sep{width:1px", ".mo-flow{display:flex;align-items:center;gap:8px"):
         assert token in css, token
     # 较矮视口用留白适配而非恢复滚动或裁掉数据
     assert "@media (min-width:901px) and (max-height:749px)" in css and "@media (min-width:901px) and (max-height:699px)" in css
@@ -43,8 +43,8 @@ def test_floating_dock_collapsed_orb_expands_three_two_plus_four_labels():
     assert 'aria-expanded="false"' in index and 'aria-controls="floatMenu"' in index
     expected = [("新章", "更新日志", "章"), ("典藏", "规章制度", "典"), ("凡例", "声明须知", "凡")]
     for main, sub, icon in expected:
-        assert f'<span class="float-icon" aria-hidden="true">{icon}</span>' in index
         assert f'<span class="float-main">{main}</span><span class="float-sub">{sub}</span>' in index
+    assert 'class="float-icon"' not in index and 'class="orb-count"' not in index
     assert all(len(label) == 2 for label, _, _ in expected) and all(len(sub) == 4 for _, sub, _ in expected)
     # 默认全部链接 tabindex=-1 且 CSS 隐藏；展开才可操作
     assert index.count('class="float-btn') == 3 and index.count('tabindex="-1"') == 3
@@ -52,7 +52,8 @@ def test_floating_dock_collapsed_orb_expands_three_two_plus_four_labels():
         assert token in js, token
     assert ".float-menu{" in css and "flex-direction:column-reverse" in css and "visibility:hidden" in css
     assert ".float-dock.open .float-btn{opacity:1;visibility:visible;transform:none;pointer-events:auto}" in css
-    assert ".float-orb{" in css and "width:54px;height:54px;border-radius:50%" in css and ".orb-count{" in css
+    assert ".float-orb{" in css and "width:54px;height:54px;border-radius:50%" in css
+    assert ".orb-count{" not in css and ".float-icon{" not in css
     assert "prefers-reduced-motion" not in css
 
 
@@ -89,4 +90,4 @@ def test_three_desk_pages_routes_render_shared_chrome_and_specific_content():
         for token in common:
             assert token in html, (uri, token)
         assert title in html and marker in html
-    assert "v1.4.1" in client.get("/changelog").get_data(as_text=True)
+    assert "v1.4.2" in client.get("/changelog").get_data(as_text=True)

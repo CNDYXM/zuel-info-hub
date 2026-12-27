@@ -11,7 +11,8 @@
   --desk-ink:#e4dccf;--desk-soft:#b9b3a8;--desk-faint:#999186;--desk-paper:#181b1e;--desk-card:#222629;--desk-dark:#2a2d2d;
   --desk-gold:#d4b36e;--desk-gold-bright:#e3c482;--desk-gold-deep:#d5ae68;--desk-line:rgba(230,196,134,.15);--desk-cinnabar:#e28b73;
 }
-body.desk-page{font-family:var(--desk-sans);color:var(--desk-ink);background:var(--desk-paper);min-height:100vh;line-height:1.75;transition:background-color .45s ease,color .45s ease;-webkit-font-smoothing:antialiased}
+body.desk-page{font-family:var(--desk-sans);color:var(--desk-ink);background-color:var(--desk-paper);background-image:radial-gradient(ellipse 900px 600px at 92% 2%,rgba(220,177,102,.15),transparent 72%),radial-gradient(ellipse 820px 620px at 4% 24%,rgba(43,127,121,.06),transparent 74%);background-repeat:no-repeat;background-attachment:fixed;min-height:100vh;line-height:1.75;transition:background-color .45s ease,color .45s ease;-webkit-font-smoothing:antialiased}
+[data-theme="dark"] body.desk-page{background-color:var(--desk-paper);background-image:radial-gradient(ellipse 900px 600px at 92% 2%,rgba(202,161,91,.095),transparent 72%),radial-gradient(ellipse 820px 620px at 4% 24%,rgba(63,139,132,.06),transparent 74%)}
 .desk-page a{color:inherit}
 .desk-page button{font:inherit}
 
@@ -37,8 +38,7 @@ body.desk-page{font-family:var(--desk-sans);color:var(--desk-ink);background:var
 /* ── 共用卷首 ── */
 .desk-main,.desk-page .reg-main,.desk-page #main{max-width:1180px;width:100%;margin:0 auto;padding:0 28px 56px;position:relative}
 .desk-hero{position:relative;isolation:isolate;padding:62px 0 42px;overflow:hidden}
-.desk-hero::before{content:"";position:absolute;z-index:-1;left:50%;top:52%;width:1300px;height:720px;transform:translate(-50%,-50%);background:radial-gradient(ellipse at 70% 28%,rgba(220,177,102,.16),transparent 47%),radial-gradient(ellipse at 17% 80%,rgba(43,127,121,.075),transparent 48%);pointer-events:none}
-[data-theme="dark"] .desk-hero::before{background:radial-gradient(ellipse at 70% 28%,rgba(202,161,91,.10),transparent 47%),radial-gradient(ellipse at 17% 80%,rgba(63,139,132,.065),transparent 48%)}
+/* 氛围柔光统一铺在整页 body 上，不再于卷首矩形内裁出可见的明暗边界 */
 .desk-hero-rings{position:absolute;right:-128px;top:-134px;width:520px;height:520px;z-index:-1;pointer-events:none;opacity:.74}
 .desk-hero-rings i{position:absolute;border-radius:50%;border:1px solid var(--desk-line);inset:0;animation:desk-breathe 5s ease-in-out infinite}
 .desk-hero-rings i:nth-child(2){inset:46px;border-style:dashed;animation-delay:-1.4s}
@@ -77,6 +77,17 @@ body.desk-page{font-family:var(--desk-sans);color:var(--desk-ink);background:var
 .desk-footer-links [aria-current="page"]{color:var(--desk-faint)}
 .desk-footer-links i{font-style:normal;opacity:.55}
 .desk-footer-meta{margin-top:8px;font-family:var(--desk-sans);font-size:11px;letter-spacing:.8px;opacity:.84}
+
+/* 案头三卷的悬浮归印：仅一个“归”字，点击返回首页 */
+.desk-orb{position:fixed;right:24px;bottom:24px;z-index:199;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#f1d18e;background:radial-gradient(circle at 36% 28%,#254c61 0%,#163646 48%,#0d2331 100%);border:1px solid rgba(233,199,139,.60);box-shadow:0 8px 23px rgba(10,28,40,.28),inset 0 1px 0 rgba(255,241,202,.15);transition:transform .38s var(--desk-ease),box-shadow .3s var(--desk-ease),background .4s ease}
+.desk-orb-ring{position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(205,159,86,.46);animation:desk-orb-breathe 2.8s ease-in-out infinite;pointer-events:none}
+.desk-orb-seal{font-family:var(--desk-serif);font-size:24px;font-weight:800;line-height:1;transform:translateY(-1px)}
+@keyframes desk-orb-breathe{0%,100%{transform:scale(.94);opacity:.38}50%{transform:scale(1.06);opacity:.8}}
+.desk-orb:hover{transform:translateY(-3px) scale(1.05);color:#fff1c2;box-shadow:0 11px 28px rgba(10,28,40,.35),0 0 0 5px rgba(205,159,86,.10)}
+.desk-orb:active{transform:scale(.94)}
+.desk-orb:focus-visible{outline:2px solid var(--desk-gold-bright);outline-offset:4px}
+[data-theme="dark"] .desk-orb{color:#17242c;background:radial-gradient(circle at 36% 28%,#f6dc9d 0%,#d5ad65 52%,#b6843e 100%);border-color:rgba(255,243,206,.58);box-shadow:0 8px 25px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,251,227,.35)}
+[data-theme="dark"] .desk-orb:hover{color:#17242c;box-shadow:0 11px 28px rgba(0,0,0,.42),0 0 0 5px rgba(205,159,86,.11)}
 
 /* ── 声明须知：沿用原目录与八节正文，统一外壳后只微调主区 ── */
 .desk-disclaimer .statement-header,.desk-disclaimer .statement-footer{display:none}

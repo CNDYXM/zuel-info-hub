@@ -338,10 +338,21 @@ function filterArticles(){
   });
 }
 
+// 吸顶工具栏出现“当前筛选”条或换行时会变高；右栏固定位置随之同步，避免被工具栏盖住。
+function syncRightPanelOffset(){
+  const toolbar = document.querySelector('.sticky-toolbar');
+  const panel = document.querySelector('.right-panel');
+  if(!toolbar || !panel) return;
+  const gap = window.innerHeight <= 710 ? 0.5 : 5.2;
+  const top = Math.max(170, Math.ceil((toolbar.getBoundingClientRect().bottom + gap) * 10) / 10);
+  document.documentElement.style.setProperty('--right-panel-top', top + 'px');
+}
+
 function renderAll(){
   updateActiveFilters();
   renderStats();
   renderArticles();
+  requestAnimationFrame(syncRightPanelOffset);
 }
 
 // ── 分类胶囊轨道：渐隐与箭头随滚动位置显隐 ──
@@ -705,6 +716,7 @@ function updateActiveFilters(){
     }
   }
   wrap.style.display = show ? 'flex' : 'none';
+  requestAnimationFrame(syncRightPanelOffset);
 }
 
 function filterByCategory(btn, cat){
@@ -1132,12 +1144,18 @@ function initFloatDock(){
   initLocalCalendar();
   initCatRailControls();
   initFloatDock();
+  syncRightPanelOffset();
+  if(window.ResizeObserver){
+    const toolbar = document.querySelector('.sticky-toolbar');
+    if(toolbar) new ResizeObserver(syncRightPanelOffset).observe(toolbar);
+  }
   updateDataStatus();
   loadAllData();
 })();
 window.addEventListener('resize', function(){
   updateLastUpdateText();
   updateCatRail();
+  syncRightPanelOffset();
 });
 document.addEventListener('visibilitychange', function(){
   // 回到标签页时若距上次成功加载不足 60 秒则复用内存数据，避免无谓重绘与闪烁

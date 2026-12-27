@@ -185,11 +185,11 @@ def test_v140_frontend_wiring_for_three_filters_and_archive():
         assert f'data-days="{days}"' in index and f'>{label}</button>' in index
         assert f"{days}: '{label}'" in js
     assert "近7日" not in index and 'id="chipTime"' in index
-    for token in ("currentTimeRange", "articleWithinDays", "getArticleDay", "filterByTime", "renderDailyFlow", "knownSourceGroups", "sourceGroups", "今日新进", "满七日退场", "全部今存"):
+    for token in ("currentTimeRange", "articleWithinDays", "getArticleDay", "filterByTime", "renderDailyFlow", "knownSourceGroups", "sourceGroups", "净变化", "全部今存"):
         assert token in js or token in index or token in css, token
     assert "!articleWithinDays(a, currentTimeRange)" in js
     assert "a.source !== currentSource" in js and "getArticleCategory(a) !== currentCategory" in js
-    for token in (".search-row", ".time-filter", ".time-pill.active", ".tide-flow", ".flow-pair", ".flow-stat{", ".surge .flow-arrow", ".ebb .flow-arrow", ".src-group-list", ".flow-net", ".float-dock", ".float-orb"):
+    for token in (".search-row", ".time-filter", ".time-pill.active", ".tide-flow", ".flow-stat{", ".flow-name", ".src-group-list", ".flow-net", ".float-dock", ".float-orb"):
         assert token in css, token
     assert ".regulations-banner" not in css and ".regulations-banner" not in index and "regulations-banner" not in js
     assert "--flow-surge: #1f7568;" in css and "--flow-ebb: #a44c3d;" in css
