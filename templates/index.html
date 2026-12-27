@@ -69,7 +69,7 @@
         <button class="time-pill" type="button" data-days="1" aria-pressed="false" onclick="filterByTime(1)">今日</button>
         <button class="time-pill" type="button" data-days="3" aria-pressed="false" onclick="filterByTime(3)">近3日</button>
         <button class="time-pill" type="button" data-days="5" aria-pressed="false" onclick="filterByTime(5)">近5日</button>
-        <button class="time-pill active" type="button" data-days="7" aria-pressed="true" onclick="filterByTime(7)">近7日</button>
+        <button class="time-pill active" type="button" data-days="7" aria-pressed="true" onclick="filterByTime(7)">全部</button>
       </div>
     </div>
   </div>
@@ -98,22 +98,18 @@
         <div class="mo-tide" id="moTide" title="巡潮代表近 7 日信息量">-</div>
       </div>
       <div class="mo-metrics">
-        <div class="mo-metric"><strong class="mo-num" id="moTotal">0</strong><span class="mo-label" id="moTotalLabel">近七日今存</span></div>
+        <div class="mo-metric"><strong class="mo-num" id="moTotal">0</strong><span class="mo-label" id="moTotalLabel">全部今存</span></div>
         <div class="mo-metric"><strong class="mo-num" id="moCats">0</strong><span class="mo-label">资讯类别</span></div>
         <div class="mo-bar-wrap"><div class="mo-bar" id="moBar" role="img" aria-label="分类占比"></div></div>
       </div>
-      <div class="mo-flow" id="moFlow" aria-label="今日潮汐变化">
-        <div class="mo-flow-item surge"><span class="mo-flow-arrow" aria-hidden="true">↗</span><div class="mo-flow-copy"><small>涨潮</small><span>今日新进</span></div><strong id="moSurge">+0</strong></div>
-        <div class="mo-flow-item ebb"><span class="mo-flow-arrow" aria-hidden="true">↘</span><div class="mo-flow-copy"><small>退潮</small><span>满七日退场</span></div><strong id="moEbb">−0</strong></div>
-        <div class="mo-flow-net"><span>净变化</span><b id="moNet">+0</b></div>
+      <div class="mo-flow" id="moFlow" aria-label="今日潮汐变化" title="涨潮：今日新收录；退潮：今日满七日自然到期">
+        <span class="mo-flow-item surge"><i aria-hidden="true">↗</i>涨潮<strong id="moSurge">+0</strong></span>
+        <span class="mo-flow-divider" aria-hidden="true"></span>
+        <span class="mo-flow-item ebb"><i aria-hidden="true">↘</i>退潮<strong id="moEbb">−0</strong></span>
+        <span class="mo-flow-net">净变化 <b id="moNet">+0</b></span>
       </div>
       <div class="mo-legend" id="moLegend" role="group" aria-label="分类分布，点击可筛选"></div>
     </section>
-    <a class="regulations-banner" href="{{ regulations_url }}" aria-label="进入独立规章制度馆，历史文件不随七日退潮">
-      <span class="rb-seal" aria-hidden="true">规</span>
-      <span class="rb-copy"><strong>案头规章 · 规章制度馆</strong><small>不逐七日潮汐，历久常新；历史文件单独入藏，永不退潮。</small></span>
-      <span class="rb-count"><b id="regTotal">0</b><small>篇入藏</small><i aria-hidden="true">入馆 →</i></span>
-    </a>
     <div id="articleList"></div>
   </main>
   <aside class="right-panel" aria-label="概览与数据分布">
@@ -131,16 +127,19 @@
         <span class="dist-sep">|</span>
         <span>诸类 <b id="distCats">0</b></span>
       </div>
-      <div class="tide-flow" id="tideFlow" aria-label="今日涨潮与退潮">
-        <div class="tide-flow-item surge" title="涨潮：今日巡览新收录的资讯">
-          <div class="flow-head"><span class="flow-arrow" aria-hidden="true">↗</span><span class="flow-name">涨潮</span><small>今日新进</small></div>
-          <strong id="distSurge">+0</strong>
+      <div class="tide-flow" id="tideFlow" aria-label="今日潮汐变化">
+        <div class="flow-head"><span class="flow-title">今日潮汐</span><span class="flow-net">净变化 <b id="distNet">+0</b></span></div>
+        <div class="flow-pair">
+          <div class="flow-stat surge" title="涨潮：今日巡览新收录的资讯">
+            <div class="flow-line"><i class="flow-arrow" aria-hidden="true">↗</i><span class="flow-name">涨潮</span><strong id="distSurge">+0</strong></div>
+            <small>今日新进</small>
+          </div>
+          <i class="flow-sep" aria-hidden="true"></i>
+          <div class="flow-stat ebb" title="退潮：今日因超过 7 日窗口而自然清除的资讯">
+            <div class="flow-line"><i class="flow-arrow" aria-hidden="true">↘</i><span class="flow-name">退潮</span><strong id="distEbb">−0</strong></div>
+            <small>满七日退场</small>
+          </div>
         </div>
-        <div class="tide-flow-item ebb" title="退潮：今日因超过 7 日窗口而自然清除的资讯">
-          <div class="flow-head"><span class="flow-arrow" aria-hidden="true">↘</span><span class="flow-name">退潮</span><small>满七日退场</small></div>
-          <strong id="distEbb">−0</strong>
-        </div>
-        <div class="flow-net"><span>今日净变化</span><b id="distNet">+0</b></div>
       </div>
       <div class="dist-divider"></div>
       <div id="categoryDist"></div>
@@ -160,12 +159,27 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<!-- 悬浮按钮组 -->
-<div class="float-group">
-  <a href="{{ changelog_url }}" class="float-btn float-changelog" title="查看更新日志" aria-label="查看更新日志">
-    <span class="float-icon" aria-hidden="true">📜</span>
-    <span class="float-copy" aria-hidden="true"><span class="float-main">新章</span><span class="float-sub">更新日志</span></span>
-  </a>
+<!-- 悬浮快捷坞：默认收成一枚圆印，点按展开三项；每项固定“2字雅称 + 4字名称” -->
+<div class="float-dock" id="floatDock">
+  <nav class="float-menu" id="floatMenu" aria-label="常用入口">
+    <a href="{{ changelog_url }}" class="float-btn float-changelog" tabindex="-1" title="新章 · 更新日志" aria-label="新章，更新日志">
+      <span class="float-icon" aria-hidden="true">章</span>
+      <span class="float-copy" aria-hidden="true"><span class="float-main">新章</span><span class="float-sub">更新日志</span></span>
+    </a>
+    <a href="{{ regulations_url }}" class="float-btn float-regulations" tabindex="-1" title="典藏 · 规章制度" aria-label="典藏，规章制度">
+      <span class="float-icon" aria-hidden="true">典</span>
+      <span class="float-copy" aria-hidden="true"><span class="float-main">典藏</span><span class="float-sub">规章制度</span></span>
+    </a>
+    <a href="{{ disclaimer_url }}" class="float-btn float-disclaimer" tabindex="-1" title="凡例 · 声明须知" aria-label="凡例，声明须知">
+      <span class="float-icon" aria-hidden="true">凡</span>
+      <span class="float-copy" aria-hidden="true"><span class="float-main">凡例</span><span class="float-sub">声明须知</span></span>
+    </a>
+  </nav>
+  <button class="float-orb" id="floatToggle" type="button" aria-label="展开常用入口" aria-controls="floatMenu" aria-expanded="false" title="展开常用入口">
+    <span class="orb-ring" aria-hidden="true"></span>
+    <span class="orb-seal" aria-hidden="true">潮</span>
+    <span class="orb-count" aria-hidden="true">3</span>
+  </button>
 </div>
 
 <div class="zuel-tooltip" id="zuelTooltip" aria-hidden="true"></div>

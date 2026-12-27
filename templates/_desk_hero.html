@@ -1,0 +1,19 @@
+<section class="desk-hero" aria-labelledby="deskPageTitle">
+  <div class="desk-hero-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="desk-hero-copy">
+    <div class="desk-hero-kicker"><span class="desk-kicker-seal" aria-hidden="true">{{ desk_kicker_seal }}</span><span class="desk-eyebrow">{{ desk_eyebrow }}</span></div>
+    <h1 id="deskPageTitle">{{ desk_title_main }}<span class="desk-gold">{{ desk_title_accent }}</span></h1>
+    <p class="desk-lead">{{ desk_lead }}</p>
+    <p class="desk-desc">{{ desk_desc }}</p>
+    {% if desk_stats %}
+    <div class="desk-stats" aria-label="{{ desk_stats_label|default('卷首提要') }}">
+      {% for item in desk_stats %}
+      <div><strong{% if item.id %} id="{{ item.id }}"{% endif %}>{{ item.value }}</strong><span>{{ item.label }}</span></div>
+      {% if not loop.last %}<i aria-hidden="true"></i>{% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="desk-hero-stamp" aria-hidden="true">{% for ch in desk_stamp %}<span>{{ ch }}</span>{% endfor %}</div>
+  <div class="desk-hero-rule"><span></span><b>{{ desk_rule }}</b><span></span></div>
+</section>

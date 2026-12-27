@@ -11,37 +11,32 @@
 (function(){try{var saved=localStorage.getItem('zuel-theme');var h=new Date().getHours();document.documentElement.setAttribute('data-theme',saved||(h>=17||h<6?'dark':'light'));}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
 </script>
 <link rel="stylesheet" href="{{ asset_prefix }}/css/disclaimer.css">
+<link rel="stylesheet" href="{{ asset_prefix }}/css/desk.css">
 </head>
-<body>
+<body class="desk-page desk-disclaimer">
 
 <a class="skip-link" href="#main">跳到正文</a>
 
-<header class="statement-header">
-  <div class="header-inner">
-    <a class="brand" href="{{ home_url }}" aria-label="晓观潮首页">
-      <span class="brand-name">晓<span class="gold">观</span>潮</span>
-      <span class="brand-divider" aria-hidden="true"></span>
-      <span class="brand-sub">声明与说明</span>
-    </a>
-    <div class="header-actions">
-      <a class="back-home" href="{{ home_url }}"><span aria-hidden="true">←</span> 返回首页</a>
-      <button class="btn-theme" id="btnTheme" type="button" onclick="toggleTheme()" title="朝夕切换" aria-label="切换深色或浅色模式" aria-pressed="false">🌙</button>
-    </div>
-  </div>
-</header>
+{% set desk_nav_title = '声明须知' %}
+{% include '_desk_header.html' %}
 
-<main id="main">
-  <section class="statement-hero" aria-labelledby="pageTitle">
-    <div class="hero-kicker"><span class="seal" aria-hidden="true">凡例</span><span class="eyebrow">STATEMENT &amp; NOTES</span></div>
-    <h1 id="pageTitle">声明与说明</h1>
-    <p class="hero-lead">本页说明「晓观潮 · ZUEL 信息聚合」的项目性质、信息来源、处理边界、使用规则与权利通知渠道。我们希望在提供便捷索引的同时，尊重来源网站、原作者与每一位访问者的合法权益。</p>
-    <dl class="hero-meta">
-      <div><dt>更新日期</dt><dd>{{ updated }}</dd></div>
-      <div><dt>适用版本</dt><dd>v{{ version }}</dd></div>
-      <div><dt>项目署名</dt><dd>{{ author }}</dd></div>
-      <div><dt>项目性质</dt><dd>非官方 · 个人开源</dd></div>
-    </dl>
-  </section>
+<main id="main" class="desk-main">
+  {% set desk_kicker_seal = '凡例' %}
+  {% set desk_eyebrow = 'STATEMENT & NOTES · 声明须知' %}
+  {% set desk_title_main = '声明与' %}
+  {% set desk_title_accent = '说明' %}
+  {% set desk_lead = '言有所据，行有所止。' %}
+  {% set desk_desc = '本页说明「晓观潮 · ZUEL 信息聚合」的项目性质、信息来源、处理边界、使用规则与权利通知渠道。愿在提供便捷索引的同时，尊重来源网站、原作者与每一位访问者的合法权益。' %}
+  {% set desk_stamp = '凡例澄明' %}
+  {% set desk_rule = '坦诚相告 · 谨慎为文' %}
+  {% set desk_stats = [
+    {'value': updated, 'label': '更新日期'},
+    {'value': 'v' ~ version, 'label': '适用版本'},
+    {'value': author, 'label': '项目署名'},
+    {'value': '非官方 · 个人开源', 'label': '项目性质'}
+  ] %}
+  {% set desk_stats_label = '声明卷首提要' %}
+  {% include '_desk_hero.html' %}
 
   <aside class="notice-banner" aria-label="重要提示">
     <span class="notice-mark" aria-hidden="true">!</span>
@@ -152,17 +147,8 @@
   </div>
 </main>
 
-<footer class="statement-footer">
-  <div class="footer-inner">
-    <p class="footer-motto">钟声渡晓南 · 七日一巡来</p>
-    <nav class="footer-links" aria-label="站点链接">
-      <a href="{{ home_url }}">首页</a><span aria-hidden="true">·</span>
-      <a href="{{ changelog_url }}">更新日志</a><span aria-hidden="true">·</span>
-      <span aria-current="page">声明与说明</span>
-    </nav>
-    <p class="footer-meta">v{{ version }} · {{ author }} · 非官方校园信息索引</p>
-  </div>
-</footer>
+{% set desk_current = 'disclaimer' %}
+{% include '_desk_footer.html' %}
 
 <script src="{{ asset_prefix }}/js/disclaimer.js"></script>
 </body>

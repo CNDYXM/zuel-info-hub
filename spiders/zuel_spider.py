@@ -338,8 +338,9 @@ def bs_extract_regulation_links(soup, base_url, src_name, column):
         cid = extract_cid(href)
         if not (external or (cid == target) or (allow_child and cid) or is_pdf):
             return
-        title = (anchor.get("title") or "").strip() or anchor.get_text(" ", strip=True)
-        title = " ".join(title.split())
+        # 与资讯流共用语义标题抽取：金融学院等列表把正文摘要、全部附件名塞在 .news_text，
+        # 真正的标题只在 .news_title 里；直接取整段 <a> 文字会得到几百字的附件拼接。
+        title = " ".join(extract_anchor_title(anchor).split())
         if is_pdf and title.lower().endswith(".pdf"):
             title = title[:-4].rstrip()
         if len(title) < 4 or href in seen:

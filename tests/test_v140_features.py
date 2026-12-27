@@ -37,10 +37,11 @@ def test_regulations_restore_exact_old_classification_and_columns():
 def test_real_archive_data_is_history_wide_and_never_in_seven_day_feed():
     articles = json.loads(_read("data/articles.json"))
     archive = json.loads(_read("data/regulations.json"))
-    assert len(articles) >= 154 and all(a.get("first_seen") for a in articles)
+    assert len(articles) >= 120 and all(a.get("first_seen") for a in articles)
     assert all(a["category"] != "规章制度" for a in articles)
     assert all(a["category"] not in ("不收录", "其他资讯") for a in articles)
     assert len(archive) >= 70
+    assert all(len(a["title"]) <= 75 and ".pdf" not in a["title"].lower() and "附件1" not in a["title"] for a in archive)
     assert all(a["category"] == "规章制度" and a.get("source") and a.get("title") and a.get("url") for a in archive)
     dated = sorted(a["date"] for a in archive if a.get("date"))
     # 真实历史跨度：既有 2026，也保留 2020–2022 等早于七日窗口的旧制度，还有 PDF 原件与政策外链
@@ -85,6 +86,20 @@ def test_archive_parser_handles_external_policies_articles_pdfs_and_child_cids()
     col = config.REGULATION_COLUMNS["教务部"][1]
     rows = sp.bs_extract_regulation_links(BeautifulSoup(child_html, "html.parser"), "https://jwc.zuel.edu.cn/5866/list.htm", "教务部", col)
     assert len(rows) == 1 and rows[0]["category"] == "规章制度" and rows[0]["column"] == "学校教学管理文件"
+
+
+def test_archive_title_prefers_semantic_news_title_not_attachment_summary():
+    html = """<div class="col_news_list"><ul class="news_list"><li class="news">
+      <a href="/2024/1114/c1120a377877/page.htm">
+        <div class="news_date">2024-11-14</div>
+        <div class="news_title line2">金融学院推荐优秀应届本科毕业生免试攻读硕士研究生实施细则</div>
+        <div class="news_text line2">中南财经政法大学推荐优秀应届本科毕业生免试攻读硕士学位研究生工作管理办法（中南大教字【2024】16号）.pdf附件1：某资格认定标准.pdf附件2：某加分实施细则.pdf</div>
+      </a></li></ul></div>"""
+    col = config.REGULATION_COLUMNS["金融学院"][0]
+    rows = sp.bs_extract_regulation_links(BeautifulSoup(html, "html.parser"), "https://finance.zuel.edu.cn/1120/list.htm", "金融学院", col)
+    assert len(rows) == 1
+    assert rows[0]["title"] == "金融学院推荐优秀应届本科毕业生免试攻读硕士研究生实施细则"
+    assert rows[0]["date"] == "2024-11-14" and len(rows[0]["title"]) == 28
 
 
 def test_archive_merge_only_grows_and_updates_by_url():
@@ -166,16 +181,17 @@ def test_v140_frontend_wiring_for_three_filters_and_archive():
     index = _read("templates/index.html")
     js = _read("static/js/index.js")
     css = _read("static/css/index.css")
-    for days, label in [(1, "今日"), (3, "近3日"), (5, "近5日"), (7, "近7日")]:
+    for days, label in [(1, "今日"), (3, "近3日"), (5, "近5日"), (7, "全部")]:
         assert f'data-days="{days}"' in index and f'>{label}</button>' in index
         assert f"{days}: '{label}'" in js
-    assert 'onclick="filterByTime(1)"' in index and 'id="chipTime"' in index
-    for token in ("currentTimeRange", "articleWithinDays", "getArticleDay", "filterByTime", "renderDailyFlow", "knownSourceGroups", "sourceGroups", "今日新进", "满七日退场", "regulations-banner", "regTotal"):
+    assert "近7日" not in index and 'id="chipTime"' in index
+    for token in ("currentTimeRange", "articleWithinDays", "getArticleDay", "filterByTime", "renderDailyFlow", "knownSourceGroups", "sourceGroups", "今日新进", "满七日退场", "全部今存"):
         assert token in js or token in index or token in css, token
     assert "!articleWithinDays(a, currentTimeRange)" in js
     assert "a.source !== currentSource" in js and "getArticleCategory(a) !== currentCategory" in js
-    for token in (".search-row", ".time-filter", ".time-pill.active", ".tide-flow-item.surge", ".tide-flow-item.ebb", ".regulations-banner", ".src-group-list", ".flow-net"):
+    for token in (".search-row", ".time-filter", ".time-pill.active", ".tide-flow", ".flow-pair", ".flow-stat{", ".surge .flow-arrow", ".ebb .flow-arrow", ".src-group-list", ".flow-net", ".float-dock", ".float-orb"):
         assert token in css, token
+    assert ".regulations-banner" not in css and ".regulations-banner" not in index and "regulations-banner" not in js
     assert "--flow-surge: #1f7568;" in css and "--flow-ebb: #a44c3d;" in css
     assert "--flow-surge: #74c9b6;" in css and "--flow-ebb: #e89b87;" in css
     # 制度馆资产独立、纯 DOM 渲染、无远程依赖

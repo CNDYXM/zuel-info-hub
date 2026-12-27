@@ -35,7 +35,7 @@ _last_summary = {}
 _last_refresh_started = 0.0
 _refresh_hits = {}
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 DECLARATION_UPDATED = "2026-12-27"
 APP_AUTHOR = "江渡秋"
 
@@ -339,7 +339,8 @@ def regulations_page():
     return render_template("regulations.html", version=APP_VERSION, author=APP_AUTHOR,
                            regulations_meta=REGULATION_META, static_mode=False,
                            api_base="/api", asset_prefix="/static", home_url="/",
-                           changelog_url="/changelog", disclaimer_url="/disclaimer")
+                           changelog_url="/changelog", regulations_url="/regulations",
+                           disclaimer_url="/disclaimer")
 
 
 @app.route("/api/sources")
@@ -376,8 +377,9 @@ def api_refresh_status():
 @app.route("/changelog")
 def changelog():
     """更新日志页面"""
-    return render_template("changelog.html", static_mode=False, api_base="/api",
-                           asset_prefix="/static", home_url="/", disclaimer_url="/disclaimer")
+    return render_template("changelog.html", version=APP_VERSION, author=APP_AUTHOR,
+                           static_mode=False, api_base="/api", asset_prefix="/static", home_url="/",
+                           changelog_url="/changelog", regulations_url="/regulations", disclaimer_url="/disclaimer")
 
 
 @app.route("/disclaimer")
@@ -385,7 +387,8 @@ def disclaimer():
     """声明与说明：项目性质、内容来源、隐私、使用边界与权利通知。"""
     return render_template("disclaimer.html", version=APP_VERSION, author=APP_AUTHOR,
                            updated=DECLARATION_UPDATED, static_mode=False, asset_prefix="/static",
-                           home_url="/", changelog_url="/changelog")
+                           home_url="/", changelog_url="/changelog", regulations_url="/regulations",
+                           disclaimer_url="/disclaimer")
 
 
 @app.route("/api/changelog")

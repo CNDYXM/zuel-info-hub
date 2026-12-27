@@ -9,20 +9,21 @@ let regQuery = '';
 let regThemeBound = false;
 
 function regSyncTheme(theme){
-  const btn = document.getElementById('btnRegTheme');
+  const btn = document.getElementById('btnTheme');
   if(!btn) return;
   btn.textContent = theme === 'dark' ? '☀️' : '🌙';
   btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
   btn.setAttribute('aria-label', theme === 'dark' ? '切换为浅色模式' : '切换为深色模式');
   btn.title = theme === 'dark' ? '朝夕切换（当前深色）' : '朝夕切换（当前浅色）';
 }
-function toggleRegTheme(){
+function toggleTheme(){
   const html = document.documentElement;
   const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   html.setAttribute('data-theme', next);
   try{ localStorage.setItem('zuel-theme', next); }catch(e){}
   regSyncTheme(next);
 }
+const toggleRegTheme = toggleTheme;
 function regKind(url){
   const u = String(url || '').toLowerCase();
   if(u.indexOf('/_upload/') !== -1 && u.split('?')[0].endsWith('.pdf')) return { cls:'kind-pdf', badge:'PDF', label:'PDF 原件', go:'查看原件 →' };

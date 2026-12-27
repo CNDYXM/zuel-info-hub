@@ -1,0 +1,10 @@
+<footer class="desk-footer">
+  <p class="desk-footer-motto">钟声渡晓南 · 七日一巡来</p>
+  <nav class="desk-footer-links" aria-label="案头三卷与首页">
+    <a href="{{ home_url }}">首页</a><i aria-hidden="true">·</i>
+    {% if desk_current == 'changelog' %}<span aria-current="page">更新日志</span>{% else %}<a href="{{ changelog_url }}">更新日志</a>{% endif %}<i aria-hidden="true">·</i>
+    {% if desk_current == 'regulations' %}<span aria-current="page">规章制度</span>{% else %}<a href="{{ regulations_url }}">规章制度</a>{% endif %}<i aria-hidden="true">·</i>
+    {% if desk_current == 'disclaimer' %}<span aria-current="page">声明须知</span>{% else %}<a href="{{ disclaimer_url }}">声明须知</a>{% endif %}
+  </nav>
+  <p class="desk-footer-meta">v{{ version }} · {{ author }} · 非官方 · 个人开源 · 非营利</p>
+</footer>

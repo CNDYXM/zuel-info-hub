@@ -57,14 +57,15 @@ def test_templates_are_thin_and_assets_are_external_and_cacheable():
     changelog = _read("templates/changelog.html")
     regulations = _read("templates/regulations.html")
     assert "<style>" not in index and "<style>" not in changelog and "<style>" not in regulations
-    assert len(index.splitlines()) < 190 and len(changelog.splitlines()) < 80 and len(regulations.splitlines()) < 130
+    assert len(index.splitlines()) < 220 and len(changelog.splitlines()) < 80 and len(regulations.splitlines()) < 100
     assert '{{ asset_prefix }}/css/regulations.css' in regulations and '{{ asset_prefix }}/js/regulations.js' in regulations
+    assert '{{ asset_prefix }}/css/desk.css' in regulations and '{{ asset_prefix }}/css/desk.css' in changelog and '{{ asset_prefix }}/css/desk.css' in _read("templates/disclaimer.html")
     assert '{{ asset_prefix }}/css/index.css' in index
     assert '{{ asset_prefix }}/js/index.js' in index
     assert '{{ asset_prefix }}/css/changelog.css' in changelog
     assert '{{ asset_prefix }}/js/changelog.js' in changelog
     assert "{{ asset_prefix }}/vendor/marked.min.js" in changelog
-    for rel in ("static/css/index.css", "static/js/index.js", "static/css/changelog.css", "static/js/changelog.js", "static/css/regulations.css", "static/js/regulations.js"):
+    for rel in ("static/css/index.css", "static/js/index.js", "static/css/changelog.css", "static/js/changelog.js", "static/css/regulations.css", "static/js/regulations.js", "static/css/desk.css"):
         assert (ROOT / rel).is_file() and (ROOT / rel).stat().st_size > 2000
 
 
@@ -113,7 +114,9 @@ def test_mobile_overview_rail_and_a11y_are_wired():
     assert 'role="status" aria-live="polite"' in template
     assert 'aria-label="搜索文章标题或来源"' in template
     assert 'aria-pressed="false"' in template and 'aria-expanded="false"' in template
-    assert 'aria-label="查看更新日志"' in template and 'float-sub">更新日志' in template
+    assert 'id="floatToggle"' in template and 'aria-label="展开常用入口"' in template and 'aria-expanded="false"' in template
+    for label in ('<span class="float-main">新章</span><span class="float-sub">更新日志</span>', '<span class="float-main">典藏</span><span class="float-sub">规章制度</span>', '<span class="float-main">凡例</span><span class="float-sub">声明须知</span>'):
+        assert label in template, label
     for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop", "calibrateOfficialLunar", "official-table", "official-api", "getCategoryHint", "chip.title = hint", "btn.title = hint", "' · ' + hint"):
         assert token in js or token in css, token
     assert ".mobile-overview { display: none; }" in css and "display: block; position: relative; overflow: hidden;" in css
@@ -175,7 +178,7 @@ def test_author_signature_is_jiang_duqiu_only():
     for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "templates/disclaimer.html", "static/js/index.js", "static/js/disclaimer.js", "LICENSE"):
         assert "识舟" not in _read(rel), rel
     rendered = web.app.test_client().get("/").get_data(as_text=True)
-    assert "v1.4.0 · 江渡秋" in rendered
+    assert "v1.4.1 · 江渡秋" in rendered
     assert 'href="/disclaimer"' in rendered and "声明与说明" in rendered
 
 
@@ -203,9 +206,10 @@ def test_static_build_outputs_pages_and_api(tmp_path):
         assert retired not in index, retired
     # 规章制度不再混入七个资讯频道，而是以独立 settings 注入的典藏入口出现
     assert '"规章制度": {' not in index
-    assert "规章制度馆" in index and 'href="regulations.html"' in index and "sourceGroups" in index
+    assert "规章制度" in index and 'href="regulations.html"' in index and "sourceGroups" in index
+    assert 'class="regulations-banner"' not in index and 'id="floatDock"' in index and 'id="floatToggle"' in index
     assert "学工团学、校园活动与师生风采" in index and "学子风采" not in index
-    assert "v1.4.0 · 江渡秋" in index
+    assert "v1.4.1 · 江渡秋" in index
     assert 'href="changelog.html"' in index
     assert 'href="disclaimer.html"' in index and "footer-statement" in index
     assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
@@ -216,7 +220,7 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     assert 'src="static/vendor/marked.min.js"' in changelog
     assert 'href="static/css/changelog.css"' in changelog and 'src="static/js/changelog.js"' in changelog
     assert 'href="index.html"' in changelog
-    assert 'href="disclaimer.html"' in changelog and "footer-statement" in changelog
+    assert 'href="disclaimer.html"' in changelog and 'href="regulations.html"' in changelog and 'class="desk-footer"' in changelog and 'href="static/css/desk.css"' in changelog
     disclaimer = (out / "disclaimer.html").read_text(encoding="utf-8")
     assert "声明与说明" in disclaimer and 'href="static/css/disclaimer.css"' in disclaimer and 'src="static/js/disclaimer.js"' in disclaimer
     assert 'href="index.html"' in disclaimer and 'href="changelog.html"' in disclaimer

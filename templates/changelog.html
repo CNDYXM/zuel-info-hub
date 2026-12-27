@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
+<meta name="description" content="晓观潮版本更新日志：每次功能迭代、体验优化与修复记录。">
 <title>更新日志 · 晓观潮</title>
 <script>
 // 在首屏绘制前应用主题，避免深浅色闪屏
@@ -11,40 +12,38 @@
 </script>
 <script src="{{ asset_prefix }}/vendor/marked.min.js"></script>
 <link rel="stylesheet" href="{{ asset_prefix }}/css/changelog.css">
+<link rel="stylesheet" href="{{ asset_prefix }}/css/desk.css">
 </head>
-<body>
-
-<header class="header">
-  <div class="header-inner">
-    <div class="header-left">
-      <h1>晓<span class="gold">观</span>潮</h1>
-      
-    </div>
-    <div class="header-right">
-      <button class="btn-theme" id="btnTheme" type="button" onclick="toggleTheme()" title="朝夕切换" aria-label="切换深色或浅色模式" aria-pressed="false">🌙</button>
+<body class="desk-page desk-changelog">
+{% set desk_nav_title = '更新日志' %}
+{% include '_desk_header.html' %}
+{% set desk_kicker_seal = '新章' %}
+{% set desk_eyebrow = 'CHANGELOG · 字句留痕' %}
+{% set desk_title_main = '更新' %}
+{% set desk_title_accent = '日志' %}
+{% set desk_lead = '字句留痕，与潮俱新。' %}
+{% set desk_desc = '从启航到此刻，每一次版本更迭、每一项功能打磨与每一处细节修正，都在这里逐条留档。' %}
+{% set desk_stamp = '日有所新' %}
+{% set desk_rule = '温故知新 · 步履不停' %}
+{% set desk_stats = [
+  {'value': 'v' ~ version, 'label': '当前版本'},
+  {'value': '—', 'label': '累计版本', 'id': 'logStatCount'},
+  {'value': author, 'label': '维护者'}
+] %}
+{% set desk_stats_label = '日志卷首提要' %}
+<main class="desk-main">
+  {% include '_desk_hero.html' %}
+  <div class="desk-changelog-layout">
+    <nav class="version-nav" id="versionNav" aria-label="版本卷目"><div class="version-nav-title">卷目</div></nav>
+    <div class="changelog-wrap">
+      <div class="changelog" id="changelogContent">
+        <div class="loading"><div class="spinner" aria-hidden="true"></div>展卷中…</div>
+      </div>
     </div>
   </div>
-</header>
-
-<div class="container-changelog">
-  <nav class="version-nav" id="versionNav"></nav>
-  <div class="changelog-wrap">
-    <div class="changelog" id="changelogContent">
-      <div class="loading"><div class="spinner" aria-hidden="true"></div>展卷中…</div>
-    </div>
-  </div>
-</div>
-
-<div class="footer">
-  钟声渡晓南 · 七日一巡来 <span class="footer-sep" aria-hidden="true">·</span>
-  <a href="{{ disclaimer_url }}" class="footer-statement">声明与说明</a>
-</div>
-
-<!-- 悬浮按钮组 -->
-<div class="float-group">
-  <a href="{{ home_url }}" class="float-btn" title="返回首页" aria-label="返回首页"><span aria-hidden="true">🌊</span> 归潮</a>
-</div>
-
+</main>
+{% set desk_current = 'changelog' %}
+{% include '_desk_footer.html' %}
 <script>
 window.ZUEL_CONFIG = {
   staticMode: {{ static_mode|tojson }},
@@ -52,7 +51,5 @@ window.ZUEL_CONFIG = {
 };
 </script>
 <script src="{{ asset_prefix }}/js/changelog.js"></script>
-
-
 </body>
 </html>

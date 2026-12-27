@@ -54,12 +54,39 @@ fetch(API_BASE + '/changelog?ts=' + Date.now(), { cache: 'no-store' })
     if (typeof marked === 'undefined' || !marked || typeof marked.parse !== 'function') {
       throw new Error('marked unavailable');
     }
-    var html = marked.parse(md);
-    document.getElementById('changelogContent').innerHTML = html;
+    // 将 Markdown 按版本 h2 分卷，渲染为与制度馆、声明页同一套纸面卷宗卡
+    var raw = document.createElement('div');
+    raw.innerHTML = marked.parse(md);
+    var content = document.getElementById('changelogContent');
+    content.replaceChildren();
+    var h2s = [];
+    var currentEntry = null, currentBody = null;
+    Array.from(raw.childNodes).forEach(function(node) {
+      if (node.nodeType === 1 && node.tagName === 'H2') {
+        currentEntry = document.createElement('article');
+        currentEntry.className = 'log-entry';
+        var head = document.createElement('div');
+        head.className = 'log-entry-head';
+        var date = node.querySelector('.version-date');
+        if (date) date.textContent = date.textContent.replace(/^[^\d]+/, '');
+        head.appendChild(node);
+        currentEntry.appendChild(head);
+        currentBody = document.createElement('div');
+        currentBody.className = 'log-entry-body';
+        currentEntry.appendChild(currentBody);
+        content.appendChild(currentEntry);
+        h2s.push(node);
+      } else if (currentEntry) {
+        if (node.nodeType === 1 && node.tagName === 'HR') return;
+        if (node.nodeType === 8) return;
+        currentBody.appendChild(node);
+      }
+    });
+    var countEl = document.getElementById('logStatCount');
+    if (countEl) countEl.textContent = String(h2s.length);
 
     // ── 构建版本导航 ──
     var nav = document.getElementById('versionNav');
-    var h2s = document.querySelectorAll('#changelogContent h2');
     var items = [];
     h2s.forEach(function(h2) {
       // 从 HTML 中提取版本号：取 <span 之前的部分，去掉 HTML 标签
@@ -82,7 +109,13 @@ fetch(API_BASE + '/changelog?ts=' + Date.now(), { cache: 'no-store' })
           window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 65, behavior: 'smooth' });
         }
       });
-      el.innerHTML = label + (name ? '<span class="nav-name">' + name + '</span>' : '');
+      el.textContent = label;
+      if (name) {
+        var navName = document.createElement('span');
+        navName.className = 'nav-name';
+        navName.textContent = name;
+        el.appendChild(navName);
+      }
       nav.appendChild(el);
       items.push(el);
     });
@@ -92,7 +125,7 @@ fetch(API_BASE + '/changelog?ts=' + Date.now(), { cache: 'no-store' })
       var scrollY = window.scrollY + 100;
       var activeIdx = -1;
       h2s.forEach(function(h, i) {
-        if (h.offsetTop <= scrollY) activeIdx = i;
+        if (h.getBoundingClientRect().top + window.scrollY <= scrollY) activeIdx = i;
       });
       items.forEach(function(el, i) {
         var active = i === activeIdx;

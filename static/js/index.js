@@ -6,7 +6,7 @@ const STATIC_MODE = Boolean(ZUEL_CONFIG.staticMode);
 const API_BASE = ZUEL_CONFIG.apiBase || 'api';
 const CATEGORY_META = ZUEL_CONFIG.categoryMeta || {};
 const SOURCE_GROUPS_CONFIG = Array.isArray(ZUEL_CONFIG.sourceGroups) ? ZUEL_CONFIG.sourceGroups : [];
-const TIME_RANGES = Object.freeze({ 1: '今日', 3: '近3日', 5: '近5日', 7: '近7日' });
+const TIME_RANGES = Object.freeze({ 1: '今日', 3: '近3日', 5: '近5日', 7: '全部' });
 
 // ── 全局状态：类别 × 单位 × 时间，维度内单选，维度间取交集 ──
 let rawArticles = [];
@@ -238,8 +238,6 @@ async function loadAllData(){
     dailyMeta = { date: String(dm.date || ''), surge: Math.max(0, Number(dm.surge) || 0), ebb: Math.max(0, Number(dm.ebb) || 0) };
     dailyMeta.net = dailyMeta.surge - dailyMeta.ebb;
     regulationsTotal = Math.max(0, Number(d && d.regulations_total) || 0);
-    const regTotalEl = document.getElementById('regTotal');
-    if(regTotalEl) regTotalEl.textContent = String(regulationsTotal);
     lastDataLoadedAt = Date.now();
     updateDataStatus();
     renderAll();
@@ -523,7 +521,7 @@ function renderStats(){
     const active = currentTimeRange === days;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    btn.title = getTimeLabel(days) + '内发布：' + cnt + ' 篇';
+    btn.title = days === 7 ? '全部当前收录：' + cnt + ' 篇（抓取窗口为近 7 个自然日）' : getTimeLabel(days) + '内发布：' + cnt + ' 篇';
   });
   renderSourceMenu();
 
@@ -573,7 +571,7 @@ function renderStats(){
   }
   renderDailyFlow();
   const moTotalLabel = document.getElementById('moTotalLabel');
-  if(moTotalLabel) moTotalLabel.textContent = currentTimeRange === 7 ? '近七日今存' : getTimeLabel(currentTimeRange) + '今存';
+  if(moTotalLabel) moTotalLabel.textContent = currentTimeRange === 7 ? '全部今存' : getTimeLabel(currentTimeRange) + '今存';
   renderMobileOverview(total, counts, cats, tide);
 }
 
@@ -1102,10 +1100,38 @@ function initCatRailControls(){
   if(next) next.addEventListener('click', function(){ scrollCatRail(1); });
 }
 
+// ── 悬浮快捷坞：默认一枚“潮”印，点按展开“新章 / 典藏 / 凡例”，再点或点外部收拢 ──
+function initFloatDock(){
+  const dock = document.getElementById('floatDock');
+  const toggle = document.getElementById('floatToggle');
+  const menu = document.getElementById('floatMenu');
+  if(!dock || !toggle || !menu) return;
+  const links = Array.from(menu.querySelectorAll('a'));
+  function setOpen(open){
+    dock.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.setAttribute('aria-label', open ? '收拢常用入口' : '展开常用入口');
+    toggle.title = open ? '收拢常用入口' : '展开常用入口';
+    links.forEach(function(a){
+      a.tabIndex = open ? 0 : -1;
+      a.setAttribute('aria-hidden', open ? 'false' : 'true');
+    });
+  }
+  setOpen(false);
+  toggle.addEventListener('click', function(e){ e.stopPropagation(); setOpen(!dock.classList.contains('open')); });
+  document.addEventListener('click', function(e){
+    if(dock.classList.contains('open') && !dock.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && dock.classList.contains('open')){ setOpen(false); toggle.focus(); }
+  });
+}
+
 // ── 启 ──
 (function initPage(){
   initLocalCalendar();
   initCatRailControls();
+  initFloatDock();
   updateDataStatus();
   loadAllData();
 })();

@@ -93,14 +93,19 @@ def build(output_dir):
             asset_prefix="static",
             home_url="index.html",
             changelog_url="changelog.html",
+            regulations_url="regulations.html",
             disclaimer_url="disclaimer.html",
         )
         changelog_html = render_template(
             "changelog.html",
+            version=web.APP_VERSION,
+            author=web.APP_AUTHOR,
             static_mode=True,
             api_base="api",
             asset_prefix="static",
             home_url="index.html",
+            changelog_url="changelog.html",
+            regulations_url="regulations.html",
             disclaimer_url="disclaimer.html",
         )
         disclaimer_html = render_template(
@@ -112,6 +117,8 @@ def build(output_dir):
             asset_prefix="static",
             home_url="index.html",
             changelog_url="changelog.html",
+            regulations_url="regulations.html",
+            disclaimer_url="disclaimer.html",
         )
     atomic_write_text(out / "index.html", index_html)
     atomic_write_text(out / "regulations.html", regulations_html)
