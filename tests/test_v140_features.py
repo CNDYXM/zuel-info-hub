@@ -193,8 +193,8 @@ def test_v140_frontend_wiring_for_three_filters_and_archive():
     for token in (".search-row", ".time-filter", ".time-pill.active", ".tide-flow", ".flow-stat{", ".flow-name", ".src-group-list", ".flow-net", ".float-dock", ".float-orb"):
         assert token in css, token
     assert ".regulations-banner" not in css and ".regulations-banner" not in index and "regulations-banner" not in js
-    assert "--flow-surge: #1f7568;" in css and "--flow-ebb: #a44c3d;" in css
-    assert "--flow-surge: #74c9b6;" in css and "--flow-ebb: #e89b87;" in css
+    assert "--flow-surge: #446b62;" in css and "--flow-ebb: #96594c;" in css
+    assert "--flow-surge: #83a99e;" in css and "--flow-ebb: #c99584;" in css
     # 制度馆资产独立、纯 DOM 渲染、无远程依赖
     archive = _read("templates/regulations.html")
     regjs = _read("static/js/regulations.js")

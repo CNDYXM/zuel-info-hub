@@ -58,7 +58,7 @@ def _sample_articles():
 
 
 def test_app_version_and_no_session_secret(client):
-    assert web.APP_VERSION == "1.5.0"
+    assert web.APP_VERSION == "1.6.0"
     assert web.app.secret_key is None
     assert not hasattr(web, "ADMIN_PASS")
     assert not hasattr(web, "FB_PATH")
@@ -149,7 +149,11 @@ def test_api_combines_three_filter_dimensions_and_reports_daily_tide_and_archive
         assert d["total"] == expected and d["days"] == days
     d = client.get("/api/articles?days=3&category=通知公告&source=教务部").get_json()
     assert [a["title"] for a in d["articles"]] == ["今天的教务通知", "两天前的教务通知"]
-    assert d["daily"] == {"date": today.isoformat(), "surge": 16, "ebb": 1, "net": 15}
+    assert d["daily"] == {
+        "date": today.isoformat(), "surge": 16, "ebb": 1, "net": 15,
+        "surge_by_category": {}, "ebb_by_category": {}, "surge_by_source": {}, "ebb_by_source": {},
+        "surge_by_category_source": {}, "ebb_by_category_source": {},
+    }
     assert d["regulations_total"] == 2 and all(a["category"] != "规章制度" for a in d["articles"])
     regs = client.get("/api/regulations").get_json()
     assert regs["total"] == 2 and regs["sources"] == ["刑事司法学院", "教务部"]

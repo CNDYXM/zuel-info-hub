@@ -33,7 +33,7 @@ body.desk-page{font-family:var(--desk-sans);color:var(--desk-ink);background-col
 .desk-theme-btn:active{transform:scale(.93) rotate(6deg)}
 .desk-theme-btn.theme-pop{animation:desk-theme-pop .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes desk-theme-pop{0%{transform:scale(1) rotate(0)}48%{transform:scale(1.15) rotate(-18deg)}100%{transform:scale(1) rotate(0)}}
-.desk-header a:focus-visible,.desk-header button:focus-visible,.desk-footer a:focus-visible,.desk-page .reg-source-chip:focus-visible,.desk-page .reg-search input:focus-visible,.desk-page .reg-search button:focus-visible,.desk-page .reg-card:focus-visible,.desk-page .version-nav-item:focus-visible{outline:2px solid var(--desk-gold-bright);outline-offset:3px;border-radius:3px}
+.desk-header a:focus-visible,.desk-header button:focus-visible,.desk-footer a:focus-visible,.desk-page .reg-source-trigger:focus-visible,.desk-page .reg-source-clear:focus-visible,.desk-page .reg-search input:focus-visible,.desk-page .reg-search button:focus-visible,.desk-page .reg-card:focus-visible,.desk-page .version-nav-item:focus-visible{outline:2px solid var(--desk-gold-bright);outline-offset:3px;border-radius:3px}
 
 /* ── 共用卷首 ── */
 .desk-main,.desk-page .reg-main,.desk-page #main{max-width:1180px;width:100%;margin:0 auto;padding:0 28px 56px;position:relative}
@@ -78,16 +78,18 @@ body.desk-page{font-family:var(--desk-sans);color:var(--desk-ink);background-col
 .desk-footer-links i{font-style:normal;opacity:.55}
 .desk-footer-meta{margin-top:8px;font-family:var(--desk-sans);font-size:11px;letter-spacing:.8px;opacity:.84}
 
-/* 案头三卷的悬浮归印：仅一个“归”字，点击返回首页 */
-.desk-orb{position:fixed;right:24px;bottom:24px;z-index:199;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#f1d18e;background:radial-gradient(circle at 36% 28%,#254c61 0%,#163646 48%,#0d2331 100%);border:1px solid rgba(233,199,139,.60);box-shadow:0 8px 23px rgba(10,28,40,.28),inset 0 1px 0 rgba(255,241,202,.15);transition:transform .38s var(--desk-ease),box-shadow .3s var(--desk-ease),background .4s ease}
+/* 案头三卷的悬浮归印：仅一个“归”字，点击返回首页。
+   字色与底色同规则切换、不单独过渡，保证主题切换时成对同步；选择器须压过 .desk-page a{color:inherit}。 */
+body.desk-page a.desk-orb{position:fixed;right:24px;bottom:24px;z-index:199;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#ffe3a3;background:radial-gradient(circle at 36% 28%,#254c61 0%,#163646 48%,#0d2331 100%);border:1px solid rgba(233,199,139,.60);box-shadow:0 8px 23px rgba(10,28,40,.28),inset 0 1px 0 rgba(255,241,202,.15);transition:transform .38s var(--desk-ease),box-shadow .3s var(--desk-ease)}
 .desk-orb-ring{position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(205,159,86,.46);animation:desk-orb-breathe 2.8s ease-in-out infinite;pointer-events:none}
-.desk-orb-seal{font-family:var(--desk-serif);font-size:24px;font-weight:800;line-height:1;transform:translateY(-1px)}
+.desk-orb-seal{font-family:var(--desk-serif);font-size:24px;font-weight:800;line-height:1;color:inherit;transform:translateY(-1px)}
 @keyframes desk-orb-breathe{0%,100%{transform:scale(.94);opacity:.38}50%{transform:scale(1.06);opacity:.8}}
-.desk-orb:hover{transform:translateY(-3px) scale(1.05);color:#fff1c2;box-shadow:0 11px 28px rgba(10,28,40,.35),0 0 0 5px rgba(205,159,86,.10)}
-.desk-orb:active{transform:scale(.94)}
-.desk-orb:focus-visible{outline:2px solid var(--desk-gold-bright);outline-offset:4px}
-[data-theme="dark"] .desk-orb{color:#17242c;background:radial-gradient(circle at 36% 28%,#f6dc9d 0%,#d5ad65 52%,#b6843e 100%);border-color:rgba(255,243,206,.58);box-shadow:0 8px 25px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,251,227,.35)}
-[data-theme="dark"] .desk-orb:hover{color:#17242c;box-shadow:0 11px 28px rgba(0,0,0,.42),0 0 0 5px rgba(205,159,86,.11)}
+body.desk-page a.desk-orb:hover{transform:translateY(-3px) scale(1.05);color:#fff1c2;box-shadow:0 11px 28px rgba(10,28,40,.35),0 0 0 5px rgba(205,159,86,.10)}
+body.desk-page a.desk-orb:active{transform:scale(.94);color:#ffe3a3}
+body.desk-page a.desk-orb:focus-visible{outline:2px solid var(--desk-gold);outline-offset:4px;color:#ffe3a3}
+[data-theme="dark"] body.desk-page a.desk-orb{color:#0f1a20;background:radial-gradient(circle at 36% 28%,#f6dc9d 0%,#dfb974 52%,#c7a05c 100%);border-color:rgba(255,243,206,.68);box-shadow:0 8px 25px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,251,227,.35)}
+[data-theme="dark"] body.desk-page a.desk-orb:hover{color:#0f1a20;box-shadow:0 11px 28px rgba(0,0,0,.42),0 0 0 5px rgba(205,159,86,.16)}
+[data-theme="dark"] body.desk-page a.desk-orb:active,[data-theme="dark"] body.desk-page a.desk-orb:focus-visible{color:#0f1a20}
 
 /* ── 声明须知：沿用原目录与八节正文，统一外壳后只微调主区 ── */
 .desk-disclaimer .statement-header,.desk-disclaimer .statement-footer{display:none}

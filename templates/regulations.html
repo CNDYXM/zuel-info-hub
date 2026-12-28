@@ -38,7 +38,21 @@
       <input id="regSearch" type="search" placeholder="检索制度名称、单位或栏目…" aria-label="检索规章制度" autocomplete="off">
       <button id="regSearchClear" type="button" aria-label="清空检索" hidden>×</button>
     </div>
-    <div class="reg-source-filter" id="regSourceFilter" role="group" aria-label="按单位筛选规章制度"></div>
+    <div class="reg-source-filter" id="regSourceFilter">
+      <label class="reg-source-label" id="regSourceLabel" for="regSourceTrigger">供稿单位</label>
+      <div class="reg-source-control">
+        <button type="button" class="reg-source-trigger" id="regSourceTrigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="regSourceListbox" aria-label="供稿单位筛选，正在载入" disabled>
+          <span class="reg-source-value" id="regSourceTriggerValue">正在整理馆藏…</span>
+          <span class="reg-source-count" id="regSourceTriggerCount" aria-hidden="true"></span>
+          <span class="reg-source-chevron" aria-hidden="true">▾</span>
+        </button>
+        <button type="button" class="reg-source-clear" id="regSourceClear" hidden>不限单位</button>
+      </div>
+      <div class="reg-source-panel" id="regSourcePanel" hidden>
+        <p class="reg-source-panel-note" aria-hidden="true">按供稿篇数排列</p>
+        <div class="reg-source-list" id="regSourceListbox" role="listbox" aria-labelledby="regSourceLabel"></div>
+      </div>
+    </div>
   </section>
 
   <div class="reg-result-line">

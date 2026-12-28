@@ -35,7 +35,7 @@ _last_summary = {}
 _last_refresh_started = 0.0
 _refresh_hits = {}
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 DECLARATION_UPDATED = "2026-12-27"
 APP_AUTHOR = "江渡秋"
 
@@ -91,8 +91,23 @@ def get_regulation_meta():
     return meta if isinstance(meta, dict) else {}
 
 
+def _daily_breakdown(entry, field):
+    raw = entry.get(field)
+    if not isinstance(raw, dict):
+        return {}
+    clean = {}
+    for key, value in raw.items():
+        try:
+            count = max(0, int(value))
+        except (TypeError, ValueError):
+            continue
+        if isinstance(key, str) and key and count > 0:
+            clean[key] = count
+    return clean
+
+
 def get_daily_stats(now=None):
-    """当日涨潮（新入藏）/退潮（满 7 日到期清除）；未巡览的日期自然从零开始。"""
+    """当日涨潮（新入藏）/退潮（满 7 日到期清除）；附分类、单位与交叉维度细分。"""
     now = now or now_local()
     try:
         stats = read_json(DAILY_STATS_PATH, {})
@@ -102,7 +117,11 @@ def get_daily_stats(now=None):
     entry = entry if isinstance(entry, dict) else {}
     surge = max(0, int(entry.get("surge") or 0))
     ebb = max(0, int(entry.get("ebb") or 0))
-    return {"date": now.date().isoformat(), "surge": surge, "ebb": ebb, "net": surge - ebb}
+    result = {"date": now.date().isoformat(), "surge": surge, "ebb": ebb, "net": surge - ebb}
+    for field in ("surge_by_category", "ebb_by_category", "surge_by_source", "ebb_by_source",
+                  "surge_by_category_source", "ebb_by_category_source"):
+        result[field] = _daily_breakdown(entry, field)
+    return result
 
 
 def _load_meta():

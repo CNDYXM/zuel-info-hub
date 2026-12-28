@@ -98,4 +98,4 @@ def test_three_desk_pages_routes_render_shared_chrome_and_specific_content():
         for token in common:
             assert token in html, (uri, token)
         assert title in html and marker in html
-    assert "v1.5.0" in client.get("/changelog").get_data(as_text=True)
+    assert "v1.6.0" in client.get("/changelog").get_data(as_text=True)

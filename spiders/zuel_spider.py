@@ -762,8 +762,33 @@ def _merge_regulations(site_results, old_regulations):
     return merged, added, columns_ok, errors
 
 
-def _update_daily_stats(output_path, now, added_count, expired_count):
-    """按北京时间自然日累计涨潮（新入藏）与退潮（满 7 日自然到期清除），多次巡览不重复计数。"""
+DAILY_BREAKDOWN_FIELDS = (
+    "surge_by_category", "ebb_by_category",
+    "surge_by_source", "ebb_by_source",
+    "surge_by_category_source", "ebb_by_category_source",
+)
+
+
+def _clean_breakdown(value):
+    if not isinstance(value, dict):
+        return {}
+    clean = {}
+    for key, count in value.items():
+        try:
+            number = int(count)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(key, str) and key and number > 0:
+            clean[key] = number
+    return clean
+
+
+def _update_daily_stats(output_path, now, added_count, expired_count, added_articles=None, expired_articles=None):
+    """按北京时间自然日累计涨潮（新入藏）与退潮（满 7 日自然到期清除），多次巡览不重复计数。
+
+    同时按七个频道、供稿单位及二者交叉维度累计事件，供首页潮汐随当前分类/单位联动。
+    旧统计没有细分数据时保留原聚合值，只从本次真实事件开始累计细分。
+    """
     path = os.path.join(os.path.dirname(os.path.abspath(output_path)), "daily_stats.json")
     try:
         stats = read_json(path, {})
@@ -775,7 +800,30 @@ def _update_daily_stats(output_path, now, added_count, expired_count):
     entry = stats.get(key) if isinstance(stats.get(key), dict) else {}
     surge = int(entry.get("surge") or 0) + max(0, int(added_count))
     ebb = int(entry.get("ebb") or 0) + max(0, int(expired_count))
-    stats[key] = {"surge": surge, "ebb": ebb, "net": surge - ebb, "updated_at": now.isoformat(timespec="seconds")}
+    breakdowns = {field: _clean_breakdown(entry.get(field)) for field in DAILY_BREAKDOWN_FIELDS}
+
+    def record(articles, kind):
+        for raw in articles or []:
+            if not isinstance(raw, dict):
+                continue
+            category = classify_by_cid(raw.get("url")) or str(raw.get("category") or "").strip()
+            source = str(raw.get("source") or "").strip()
+            if category:
+                bucket = breakdowns[kind + "_by_category"]
+                bucket[category] = bucket.get(category, 0) + 1
+            if source:
+                bucket = breakdowns[kind + "_by_source"]
+                bucket[source] = bucket.get(source, 0) + 1
+            if category and source:
+                bucket = breakdowns[kind + "_by_category_source"]
+                joint = category + "||" + source
+                bucket[joint] = bucket.get(joint, 0) + 1
+
+    record(added_articles, "surge")
+    record(expired_articles, "ebb")
+    entry = {"surge": surge, "ebb": ebb, "net": surge - ebb, "updated_at": now.isoformat(timespec="seconds")}
+    entry.update(breakdowns)
+    stats[key] = entry
     for old_key in sorted(stats)[:-180]:
         stats.pop(old_key, None)
     atomic_write_json(path, stats, indent=2)
@@ -882,10 +930,15 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
     report["deleted"] = len(old_urls - new_urls)
     # 退潮只统计“今日因超过 7 日窗口而自然到期”的旧条目；来源临时撤稿/同题去重不算退潮
     old_by_url = {a.get("url"): a for a in old_articles if isinstance(a, dict) and a.get("url")}
-    expired_today = sum(1 for url, a in old_by_url.items() if url not in new_urls and not _is_recent(a, now))
+    expired_items = [dict(a) for url, a in old_by_url.items() if url not in new_urls and not _is_recent(a, now)]
+    added_items = [a for a in final_articles if a.get("url") not in old_urls]
+    expired_today = len(expired_items)
     report["expired"] = expired_today
     try:
-        report["daily"] = _update_daily_stats(output_path, now, report["added"], expired_today)
+        report["daily"] = _update_daily_stats(
+            output_path, now, report["added"], expired_today,
+            added_articles=added_items, expired_articles=expired_items,
+        )
     except Exception as e:
         report["daily_error"] = f"文章已写入，但当日涨退潮统计更新失败：{_format_error(e)}"
         print(f"! {report['daily_error']}")

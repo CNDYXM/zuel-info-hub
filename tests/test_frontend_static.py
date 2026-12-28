@@ -117,7 +117,7 @@ def test_mobile_overview_rail_and_a11y_are_wired():
     assert 'id="floatToggle"' in template and 'aria-label="展开常用入口"' in template and 'aria-expanded="false"' in template
     for label in ('<span class="float-main">新章</span><span class="float-sub">更新日志</span>', '<span class="float-main">典藏</span><span class="float-sub">规章制度</span>', '<span class="float-main">凡例</span><span class="float-sub">声明须知</span>'):
         assert label in template, label
-    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop", "calibrateOfficialLunar", "official-table", "official-api", "getCategoryHint", "chip.title = hint", "btn.title = hint", "' · ' + hint"):
+    for token in ("renderMobileOverview", "updateCatRail", "scrollCatRail", "mo-seg", "mo-chip", "aria-pressed", "aria-expanded", "theme-pop", "calibrateOfficialLunar", "official-table", "official-api", "getCategoryHint", "chip.title = hint", "btn.title = hint", "ca.title = hint"):
         assert token in js or token in css, token
     assert ".mobile-overview { display: none; }" in css and "display: block; position: relative; overflow: hidden;" in css
     assert ".cat-rail.show-next::after" in css and "scroll-behavior: smooth" in css and "scroll-snap-type: x proximity" in css
@@ -178,8 +178,8 @@ def test_author_signature_is_jiang_duqiu_only():
     for rel in ("app.py", "README.md", "CHANGELOG.md", "templates/index.html", "templates/changelog.html", "templates/disclaimer.html", "static/js/index.js", "static/js/disclaimer.js", "LICENSE"):
         assert "识舟" not in _read(rel), rel
     rendered = web.app.test_client().get("/").get_data(as_text=True)
-    assert "v1.5.0 · 江渡秋" in rendered
-    assert 'href="/disclaimer"' in rendered and "声明与说明" in rendered
+    assert "v1.6.0 · 江渡秋" in rendered
+    assert 'href="/disclaimer"' in rendered and "声明须知" in rendered and 'id="floatDock"' in rendered
 
 
 def test_marked_vendor_is_local_and_licensed():
@@ -209,9 +209,9 @@ def test_static_build_outputs_pages_and_api(tmp_path):
     assert "规章制度" in index and 'href="regulations.html"' in index and "sourceGroups" in index
     assert 'class="regulations-banner"' not in index and 'id="floatDock"' in index and 'id="floatToggle"' in index
     assert "学工团学、校园活动与师生风采" in index and "学子风采" not in index
-    assert "v1.5.0 · 江渡秋" in index
+    assert "v1.6.0 · 江渡秋" in index
     assert 'href="changelog.html"' in index
-    assert 'href="disclaimer.html"' in index and "footer-statement" in index
+    assert 'href="disclaimer.html"' in index and "float-disclaimer" in index and "footer-statement" not in index
     assert 'href="static/css/index.css"' in index and 'src="static/js/index.js"' in index
     assert index.index('src="static/js/calendar-data.js"') < index.index('src="static/js/index.js"')
     assert 'class="btn-refresh"' not in index

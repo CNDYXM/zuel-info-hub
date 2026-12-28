@@ -1,0 +1,48 @@
+name: 巡览接力调度
+
+# 轻量长班次：不抓取、不部署，只在每个北京时间目标整点用 workflow_dispatch 唤醒 pages.yml，
+# 班次结束时再派发下一班 relay.yml，形成不依赖外部账号或 PAT 的接力链。
+on:
+  workflow_dispatch:
+    inputs:
+      wake_now:
+        description: '启动后立即派发一次 pages.yml（用于部署当天验证派发权限）'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # 自救：每 6 小时一次；UTC 00:17/06:17/12:17/18:17 = 北京 08:17/14:17/20:17/02:17。
+    # 避开整点拥堵与 pages.yml 的 :00/:20/:40 门控时段；链断后由下一次自救 schedule 重新起链。
+    - cron: '17 */6 * * *'
+
+permissions:
+  actions: write  # 派发同仓库 pages.yml / relay.yml；GitHub 文档确认 workflow_dispatch 不受 GITHUB_TOKEN 递归抑制，且该端点需要 Actions: write
+  contents: read  # 仅用于稀疏检出接力脚本
+
+# 同组最多 1 个运行中 + 1 个 pending（默认 queue: single）；新触发会替换旧 pending，
+# 因此自救/手动 seed 与自续重叠也不会无限堆积；不取消当前班次，避免破坏交接。
+concurrency:
+  group: patrol-relay
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    # GitHub-hosted 单 job 上限 6 小时（360 分钟）；脚本班次 5.5 小时，余 25 分钟用于检出与交接。
+    timeout-minutes: 355
+    steps:
+      - name: 稀疏检出接力脚本
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/schedule_relay.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: 运行接力班次
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: master
+          WAKE_NOW: ${{ inputs.wake_now || false }}
+          PYTHONUTF8: '1'
+        run: python3 scripts/schedule_relay.py

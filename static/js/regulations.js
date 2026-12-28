@@ -7,6 +7,9 @@ let regItems = [];
 let regSource = '';
 let regQuery = '';
 let regThemeBound = false;
+let regSourceOpen = false;
+let regSourceActiveIndex = 0;
+let regSourceOptions = [];
 
 function regSyncTheme(theme){
   const btn = document.getElementById('btnTheme');
@@ -39,25 +42,168 @@ function safeExternal(url){
     return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
   }catch(e){ return ''; }
 }
+function regSourceEls(){
+  return {
+    box: document.getElementById('regSourceFilter'),
+    trigger: document.getElementById('regSourceTrigger'),
+    panel: document.getElementById('regSourcePanel'),
+    listbox: document.getElementById('regSourceListbox'),
+    clear: document.getElementById('regSourceClear'),
+    value: document.getElementById('regSourceTriggerValue'),
+    count: document.getElementById('regSourceTriggerCount')
+  };
+}
+function setRegSourceActive(index, shouldScroll){
+  const trigger = document.getElementById('regSourceTrigger');
+  const listbox = document.getElementById('regSourceListbox');
+  if(!trigger || !listbox || !regSourceOptions.length) return;
+  const total = regSourceOptions.length;
+  regSourceActiveIndex = ((index % total) + total) % total;
+  const options = listbox.children;
+  for(let i = 0; i < options.length; i++){
+    const active = i === regSourceActiveIndex;
+    options[i].classList.toggle('is-active', active);
+    if(active){
+      trigger.setAttribute('aria-activedescendant', options[i].id);
+      if(shouldScroll && options[i].scrollIntoView) options[i].scrollIntoView({block:'nearest'});
+    }
+  }
+}
+function positionRegSourcePanel(){
+  const els = regSourceEls();
+  if(!regSourceOpen || !els.trigger || !els.panel || !els.listbox) return;
+  const rect = els.trigger.getBoundingClientRect();
+  const viewport = window.innerHeight || document.documentElement.clientHeight || 0;
+  const gap = 8;
+  const edge = 10;
+  els.panel.classList.remove('opens-up');
+  els.listbox.style.removeProperty('max-height');
+  const panelHeight = els.panel.offsetHeight;
+  const below = viewport - rect.bottom - gap - edge;
+  const above = rect.top - gap - edge;
+  const openUp = below < panelHeight && above > below;
+  const room = openUp ? above : below;
+  const chrome = Math.max(0, panelHeight - els.listbox.offsetHeight);
+  els.listbox.style.maxHeight = Math.round(Math.max(104, Math.min(els.listbox.offsetHeight, room - chrome))) + 'px';
+  els.panel.classList.toggle('opens-up', openUp);
+}
+function openRegSourcePanel(){
+  const els = regSourceEls();
+  if(!els.box || !els.trigger || !els.panel || els.trigger.disabled || !regSourceOptions.length) return;
+  regSourceOpen = true;
+  els.panel.hidden = false;
+  els.box.classList.add('is-open');
+  els.trigger.setAttribute('aria-expanded', 'true');
+  positionRegSourcePanel();
+  const selected = regSourceOptions.findIndex(function(opt){ return opt.value === regSource; });
+  regSourceActiveIndex = selected >= 0 ? selected : 0;
+  setRegSourceActive(regSourceActiveIndex, true);
+  els.trigger.focus({preventScroll:true});
+}
+function closeRegSourcePanel(returnFocus){
+  const els = regSourceEls();
+  if(!els.box || !els.trigger || !els.panel) return;
+  regSourceOpen = false;
+  els.panel.hidden = true;
+  els.box.classList.remove('is-open');
+  els.trigger.setAttribute('aria-expanded', 'false');
+  els.trigger.removeAttribute('aria-activedescendant');
+  if(els.listbox){
+    Array.prototype.forEach.call(els.listbox.children, function(el){ el.classList.remove('is-active'); });
+  }
+  if(returnFocus && !els.trigger.disabled) els.trigger.focus({preventScroll:true});
+}
+function selectRegSource(value){
+  if(regSource === value){
+    closeRegSourcePanel(true);
+    return;
+  }
+  regSource = value;
+  closeRegSourcePanel(false);
+  renderRegSourceFilter();
+  renderRegList();
+  const trigger = document.getElementById('regSourceTrigger');
+  if(trigger && !trigger.disabled) trigger.focus({preventScroll:true});
+}
 function renderRegSourceFilter(){
-  const box = document.getElementById('regSourceFilter');
-  if(!box) return;
+  const els = regSourceEls();
+  if(!els.box || !els.trigger || !els.panel || !els.listbox || !els.clear) return;
   const counts = Object.create(null);
   regItems.forEach(function(a){ const s = String(a.source || ''); counts[s] = (counts[s] || 0) + 1; });
+  if(regSource && !counts[regSource]) regSource = '';
+  const names = Object.keys(counts).sort(function(a, b){
+    if(counts[a] !== counts[b]) return counts[b] - counts[a];
+    return a.localeCompare(b, 'zh-Hans-CN') || (a < b ? -1 : a > b ? 1 : 0);
+  });
+  regSourceOptions = [{value:'', label:'全部单位', count:regItems.length}];
+  names.forEach(function(name){ regSourceOptions.push({value:name, label:name, count:counts[name]}); });
+  const current = regSourceOptions.find(function(opt){ return opt.value === regSource; }) || regSourceOptions[0];
+  els.value.textContent = current.label;
+  els.count.textContent = String(current.count);
+  els.trigger.disabled = false;
+  els.trigger.title = current.label + ' · ' + current.count + ' 篇';
+  els.trigger.setAttribute('aria-label', '供稿单位：' + current.label + '，' + current.count + ' 篇');
+  els.clear.hidden = !regSource;
   const frag = document.createDocumentFragment();
-  function addChip(label, value, count){
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'reg-source-chip' + (regSource === value ? ' active' : '');
-    b.setAttribute('aria-pressed', regSource === value ? 'true' : 'false');
-    b.appendChild(document.createTextNode(label));
-    const n = document.createElement('small'); n.textContent = String(count); b.appendChild(n);
-    b.addEventListener('click', function(){ regSource = value; renderRegSourceFilter(); renderRegList(); });
-    frag.appendChild(b);
-  }
-  addChip('全部', '', regItems.length);
-  Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; }).forEach(function(name){ addChip(name, name, counts[name]); });
-  box.replaceChildren(frag);
+  let selectedIndex = 0;
+  regSourceOptions.forEach(function(opt, index){
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'reg-source-option';
+    item.id = 'regSourceOpt-' + index;
+    item.tabIndex = -1;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', opt.value === regSource ? 'true' : 'false');
+    item.setAttribute('aria-label', opt.label + '，' + opt.count + ' 篇');
+    if(opt.value === regSource) selectedIndex = index;
+    const name = document.createElement('span');
+    name.className = 'reg-source-option-name';
+    name.textContent = opt.label;
+    const count = document.createElement('span');
+    count.className = 'reg-source-option-count';
+    count.setAttribute('aria-hidden', 'true');
+    count.textContent = String(opt.count);
+    item.append(name, count);
+    item.addEventListener('click', function(){ selectRegSource(opt.value); });
+    item.addEventListener('mouseenter', function(){ setRegSourceActive(index, false); });
+    frag.appendChild(item);
+  });
+  els.listbox.replaceChildren(frag);
+  regSourceActiveIndex = selectedIndex;
+  if(regSourceOpen) setRegSourceActive(regSourceActiveIndex, false);
+  else els.trigger.removeAttribute('aria-activedescendant');
+}
+function setupRegSourceFilter(){
+  const els = regSourceEls();
+  if(!els.box || !els.trigger || !els.panel || !els.clear) return;
+  els.trigger.addEventListener('click', function(){
+    if(regSourceOpen) closeRegSourcePanel(true);
+    else openRegSourcePanel();
+  });
+  els.trigger.addEventListener('keydown', function(e){
+    if(e.altKey && e.key === 'ArrowDown'){ e.preventDefault(); if(!regSourceOpen) openRegSourcePanel(); return; }
+    if(e.key === 'Escape'){ if(regSourceOpen){ e.preventDefault(); closeRegSourcePanel(true); } return; }
+    if(e.key === 'Tab'){ if(regSourceOpen) closeRegSourcePanel(false); return; }
+    if(!regSourceOpen){
+      if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); openRegSourcePanel(); }
+      return;
+    }
+    if(e.key === 'ArrowDown'){ e.preventDefault(); setRegSourceActive(regSourceActiveIndex + 1, true); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); setRegSourceActive(regSourceActiveIndex - 1, true); }
+    else if(e.key === 'Home'){ e.preventDefault(); setRegSourceActive(0, true); }
+    else if(e.key === 'End'){ e.preventDefault(); setRegSourceActive(regSourceOptions.length - 1, true); }
+    else if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      const chosen = regSourceOptions[regSourceActiveIndex];
+      if(chosen) selectRegSource(chosen.value);
+    }
+  });
+  els.clear.addEventListener('click', function(){ if(regSource) selectRegSource(''); });
+  document.addEventListener('click', function(e){
+    if(!regSourceOpen || !els.box || els.box.contains(e.target)) return;
+    closeRegSourcePanel(false);
+  });
+  window.addEventListener('resize', function(){ if(regSourceOpen) positionRegSourcePanel(); });
 }
 function groupLabel(item){
   const d = String(item.date || '');
@@ -141,6 +287,10 @@ async function loadRegulations(){
   }catch(e){
     if(list) list.replaceChildren();
     const info = document.getElementById('regResultInfo'); if(info) info.textContent = '馆藏暂时无法载入，请稍后再览。';
+    const trigger = document.getElementById('regSourceTrigger');
+    if(trigger){ trigger.disabled = true; trigger.setAttribute('aria-label', '供稿单位筛选暂不可用'); }
+    const value = document.getElementById('regSourceTriggerValue');
+    if(value) value.textContent = '暂不可用';
   }
 }
 (function initRegulations(){
@@ -158,5 +308,6 @@ async function loadRegulations(){
     });
   }
   if(clear && input){ clear.addEventListener('click', function(){ input.value = ''; regQuery = ''; clear.hidden = true; renderRegList(); input.focus(); }); }
+  setupRegSourceFilter();
   loadRegulations();
 })();

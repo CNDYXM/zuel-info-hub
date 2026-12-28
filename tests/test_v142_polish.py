@@ -69,7 +69,7 @@ def test_three_desk_pages_have_single_home_orb_and_seamless_body_background():
     orb = footer.split('class="desk-orb"', 1)[1].split("</a>", 1)[0]
     assert ">归</span>" in orb and "orb-count" not in orb and "float-icon" not in orb
     assert "aria-label=\"归，返回首页\"" in footer
-    for token in (".desk-orb{position:fixed;right:24px;bottom:24px", ".desk-orb-seal{", ".desk-orb-ring{", "[data-theme=\"dark\"] .desk-orb{"):
+    for token in ("body.desk-page a.desk-orb{position:fixed;right:24px;bottom:24px", ".desk-orb-seal{", ".desk-orb-ring{", "[data-theme=\"dark\"] body.desk-page a.desk-orb{"):
         assert token in desk, token
     body = desk.split("body.desk-page{", 1)[1].split("}", 1)[0]
     assert "background-image:radial-gradient" in body and "background-attachment:fixed" in body
@@ -82,17 +82,25 @@ def test_three_desk_pages_have_single_home_orb_and_seamless_body_background():
 
 def test_regulation_filter_controls_use_unified_serif_typography():
     css = _read("static/css/regulations.css")
-    # 选择器须压过 desk.css 后加载的 .desk-page button{font:inherit}，否则胶囊会退回 16px 无衬线
-    chip = css.split(".reg-source-filter .reg-source-chip{", 1)[1].split("}", 1)[0]
-    assert "font-family:var(--serif)" in chip and "font-size:13.5px" in chip and "font-weight:500" in chip
-    assert "line-height:1.5" in chip and "letter-spacing:.3px" in chip
-    small = css.split(".reg-source-filter .reg-source-chip small{", 1)[1].split("}", 1)[0]
-    assert "font-family:var(--serif)" in small and "font-size:11.5px" in small and "font-weight:400" in small
-    active = css.split(".reg-source-filter .reg-source-chip.active{", 1)[1].split("}", 1)[0]
-    assert "font-weight:500" in active and "font-weight:600" not in active and "font-weight:700" not in active
-    label = css.split(".reg-source-filter::before{", 1)[1].split("}", 1)[0]
+    # 单行折叠选择器已取代铺开胶囊；选择器须压过 desk.css 后加载的 .desk-page button{font:inherit}
+    assert ".reg-source-chip" not in css and ".reg-source-filter::before" not in css
+    trigger = css.split(".reg-source-filter .reg-source-trigger{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in trigger and "font-size:14.5px" in trigger and "font-weight:500" in trigger
+    assert "line-height:1.5" in trigger and "letter-spacing:.3px" in trigger
+    clear = css.split(".reg-source-filter .reg-source-clear{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in clear and "font-size:12.5px" in clear and "font-weight:500" in clear
+    option = css.split(".reg-source-filter .reg-source-option{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in option and "font-size:14px" in option and "font-weight:500" in option
+    assert "line-height:1.55" in option and "letter-spacing:.25px" in option
+    selected = css.split(".reg-source-filter .reg-source-option[aria-selected=\"true\"]{", 1)[1].split("}", 1)[0]
+    assert "background:#f4e8cf" in selected and "color:#142b3a" in selected and "font-weight:600" in selected
+    count = css.split(".reg-source-option-count{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in count and "font-size:12px" in count
+    label = css.split(".reg-source-label{", 1)[1].split("}", 1)[0]
     assert "font-family:var(--serif)" in label and "font-size:13px" in label and "font-weight:600" in label
     assert "letter-spacing:1px" in label
+    note = css.split(".reg-source-panel-note{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in note
     search = css.split(".reg-search input{", 1)[1].split("}", 1)[0]
     assert "font-family:var(--serif)" in search and "font-size:15px" in search
     placeholder = css.split(".reg-search input::placeholder{", 1)[1].split("}", 1)[0]
@@ -101,7 +109,7 @@ def test_regulation_filter_controls_use_unified_serif_typography():
     assert "font-family:var(--serif)" in result and "font-size:13px" in result
     empty = css.split(".reg-empty p{", 1)[1].split("}", 1)[0]
     assert "font-family:var(--serif)" in empty
-    for chunk in (chip, small, label, search, placeholder, result, empty):
+    for chunk in (trigger, clear, option, count, label, note, search, placeholder, result, empty):
         assert "var(--sans)" not in chunk
     # 卷首/卡片标题仍保留原有典雅宋体层次
     assert "font-family:var(--serif);font-size:16.5px;font-weight:600" in css

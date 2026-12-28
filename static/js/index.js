@@ -15,7 +15,7 @@ let knownSourceGroups = [];
 let currentCategory = "";
 let currentSource = "";
 let currentTimeRange = 7;
-let dailyMeta = { date: '', surge: 0, ebb: 0, net: 0 };
+let dailyMeta = normalizeDailyMeta({});
 let regulationsTotal = 0;
 let isRefreshing = false;
 let refreshPollTimer = null;
@@ -217,6 +217,44 @@ function renderSourceMenu(){
   menu.replaceChildren(frag);
 }
 
+// ── 今日潮汐：聚合与分类 / 单位 / 交叉三套细分映射，映射只接受普通对象与非负整数 ──
+function toNonNegativeInt(value){
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function parseDailyCountMap(raw){
+  const map = Object.create(null);
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return map;
+  Object.keys(raw).forEach(function(key){
+    const value = raw[key];
+    if(key && typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) map[key] = value;
+  });
+  return map;
+}
+function normalizeDailyMeta(raw){
+  const dm = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const surge = toNonNegativeInt(dm.surge);
+  const ebb = toNonNegativeInt(dm.ebb);
+  return {
+    date: dm.date == null ? '' : String(dm.date),
+    surge: surge,
+    ebb: ebb,
+    net: surge - ebb,
+    surge_by_category: parseDailyCountMap(dm.surge_by_category),
+    ebb_by_category: parseDailyCountMap(dm.ebb_by_category),
+    surge_by_source: parseDailyCountMap(dm.surge_by_source),
+    ebb_by_source: parseDailyCountMap(dm.ebb_by_source),
+    surge_by_category_source: parseDailyCountMap(dm.surge_by_category_source),
+    ebb_by_category_source: parseDailyCountMap(dm.ebb_by_category_source)
+  };
+}
+function dailyMapValue(map, key){
+  if(!map || typeof map !== 'object' || typeof key !== 'string') return 0;
+  if(!Object.prototype.hasOwnProperty.call(map, key)) return 0;
+  const value = map[key];
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
 async function loadAllData(){
   renderLoadingState();
   try{
@@ -234,9 +272,7 @@ async function loadAllData(){
       age_hours: d && d.age_hours != null ? d.age_hours : null,
       data_status: d && d.data_status ? String(d.data_status) : ''
     };
-    const dm = d && d.daily && typeof d.daily === 'object' ? d.daily : {};
-    dailyMeta = { date: String(dm.date || ''), surge: Math.max(0, Number(dm.surge) || 0), ebb: Math.max(0, Number(dm.ebb) || 0) };
-    dailyMeta.net = dailyMeta.surge - dailyMeta.ebb;
+    dailyMeta = normalizeDailyMeta(d && typeof d === 'object' ? d.daily : null);
     regulationsTotal = Math.max(0, Number(d && d.regulations_total) || 0);
     lastDataLoadedAt = Date.now();
     updateDataStatus();
@@ -439,9 +475,44 @@ function renderMobileOverview(total, counts, cats, tide){
   }
 }
 
+// 潮汐口径：无筛选取聚合；只选分类取分类表；只选单位取单位表；两者皆选取“分类||单位”交叉表；缺项为 0。
+// 时间窗口不参与潮汐：无论今日 / 近3日 / 近5日 / 全部，潮汐始终统计今日事件。
+function getScopedDailyFlow(){
+  const category = currentCategory || '';
+  const source = currentSource || '';
+  if(category && source){
+    const key = category + '||' + source;
+    return {
+      surge: dailyMapValue(dailyMeta.surge_by_category_source, key),
+      ebb: dailyMapValue(dailyMeta.ebb_by_category_source, key),
+      scope: '分类：' + category + '，单位：' + source
+    };
+  }
+  if(category){
+    return {
+      surge: dailyMapValue(dailyMeta.surge_by_category, category),
+      ebb: dailyMapValue(dailyMeta.ebb_by_category, category),
+      scope: '分类：' + category
+    };
+  }
+  if(source){
+    return {
+      surge: dailyMapValue(dailyMeta.surge_by_source, source),
+      ebb: dailyMapValue(dailyMeta.ebb_by_source, source),
+      scope: '单位：' + source
+    };
+  }
+  return {
+    surge: toNonNegativeInt(dailyMeta.surge),
+    ebb: toNonNegativeInt(dailyMeta.ebb),
+    scope: '全部'
+  };
+}
+
 function renderDailyFlow(){
-  const surge = Math.max(0, Number(dailyMeta.surge) || 0);
-  const ebb = Math.max(0, Number(dailyMeta.ebb) || 0);
+  const flow = getScopedDailyFlow();
+  const surge = flow.surge;
+  const ebb = flow.ebb;
   const net = surge - ebb;
   const set = function(id, text){ const el = document.getElementById(id); if(el) el.textContent = text; };
   set('distSurge', '+' + surge);
@@ -454,6 +525,14 @@ function renderDailyFlow(){
     el.textContent = (net > 0 ? '+' : net < 0 ? '−' : '') + Math.abs(net);
     el.classList.toggle('positive', net > 0);
     el.classList.toggle('negative', net < 0);
+  });
+  const scopeLabel = '今日潮汐，当前范围：' + flow.scope + '（仅统计今日事件，不受发布时间筛选影响）';
+  const scopeTitle = scopeLabel + '。涨潮：今日新收录；退潮：今日满七日自然到期。';
+  ['tideFlow', 'moFlow'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.setAttribute('aria-label', scopeLabel);
+    el.title = scopeTitle;
   });
 }
 
@@ -692,27 +771,39 @@ function updateActiveFilters(){
   let show = false;
   if(currentCategory){
     const hint = getCategoryHint(currentCategory);
-    ca.textContent = getCategoryIcon(currentCategory) + ' ' + currentCategory + (hint ? ' · ' + hint : '');
-    ca.title = hint;
+    ca.textContent = currentCategory;
+    ca.title = hint || ('分类：' + currentCategory);
+    ca.setAttribute('aria-label', '分类：' + currentCategory + (hint ? '，' + hint : ''));
     ca.style.display = 'inline-block';
     show = true;
   }else{
     ca.style.display = 'none';
+    ca.removeAttribute('title');
+    ca.removeAttribute('aria-label');
   }
   if(currentSource){
-    cs.textContent = '🏷️ ' + currentSource;
+    cs.textContent = currentSource;
+    cs.title = '单位：' + currentSource;
+    cs.setAttribute('aria-label', '单位：' + currentSource);
     cs.style.display = 'inline-block';
     show = true;
   }else{
     cs.style.display = 'none';
+    cs.removeAttribute('title');
+    cs.removeAttribute('aria-label');
   }
   if(ct){
     if(currentTimeRange !== 7){
-      ct.textContent = '⏳ ' + getTimeLabel(currentTimeRange);
+      const timeLabel = getTimeLabel(currentTimeRange);
+      ct.textContent = timeLabel;
+      ct.title = '发布时间：' + timeLabel;
+      ct.setAttribute('aria-label', '发布时间：' + timeLabel);
       ct.style.display = 'inline-block';
       show = true;
     }else{
       ct.style.display = 'none';
+      ct.removeAttribute('title');
+      ct.removeAttribute('aria-label');
     }
   }
   wrap.style.display = show ? 'flex' : 'none';
