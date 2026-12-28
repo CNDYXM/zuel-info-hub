@@ -9,6 +9,7 @@ deploy_aliyun.sh
 .env
 dist/
 .scratch*/
+pytest-of-*/
 .probe/
 debug.log
 data/crawl_meta.json
