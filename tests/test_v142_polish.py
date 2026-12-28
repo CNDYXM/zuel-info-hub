@@ -1,4 +1,4 @@
-"""v1.4.2：遮挡修复、严格两栏对齐、纯文字潮汐、无图标快捷坞、归印与无缝背景。"""
+"""v1.4.2：遮挡修复、严格两栏对齐、纯文字潮汐、快捷坞小线性图标、归印与无缝背景。"""
 import re
 from pathlib import Path
 
@@ -30,7 +30,7 @@ def test_search_and_time_filter_use_exact_grid_columns_matching_content_and_side
     assert "@media (max-width:640px){\n  .search-row{display:flex;" in css
 
 
-def test_tide_is_pure_text_without_icons_arrows_or_small_captions():
+def test_tide_is_pure_text_and_float_menu_icons_are_decorative_line_svgs():
     index = _read("templates/index.html")
     css = _read("static/css/index.css")
     tide = index.split('id="tideFlow"', 1)[1].split("</div>\n      <div class=\"dist-divider\"", 1)[0]
@@ -45,10 +45,20 @@ def test_tide_is_pure_text_without_icons_arrows_or_small_captions():
         assert unwanted not in mobile, unwanted
     for dead in (".flow-arrow", ".flow-pair", ".flow-line", ".flow-stat small", ".mo-flow-item i"):
         assert dead not in css, dead
-    # 圆印与展开项都不再含图标或数字徽标
-    assert 'class="orb-count"' not in index and 'class="float-icon"' not in index and ">3</span>" not in index
-    orb = index.split('id="floatToggle"', 1)[1].split("</button>", 1)[0]
+    # 圆印仍只有“潮”字、无数字徽标；仅三个展开入口各带一枚 aria-hidden 的内联线性小图标
+    assert 'class="orb-count"' not in index and ">3</span>" not in index
+    orb = re.search(r'<button\b[^>]*id="floatToggle"[^>]*>.*?</button>', index, re.S).group(0)
     assert ">潮</span>" in orb and "aria-hidden=\"true\"" in orb
+    assert "<svg" not in orb and re.sub(r"<[^>]+>", "", orb).strip() == "潮"
+    menu = index.split('id="floatMenu"', 1)[1].split("</nav>", 1)[0]
+    assert menu.count('class="float-icon" aria-hidden="true"') == 3
+    icons = re.findall(r'<span class="float-icon" aria-hidden="true">(<svg .*?</svg>)</span>', menu, re.S)
+    assert len(icons) == 3 and len(set(icons)) == 3
+    for icon in icons:
+        assert 'viewBox="0 0 24 24" width="20" height="20"' in icon
+        assert 'fill="none"' in icon and 'stroke="currentColor"' in icon and 'aria-hidden="true"' in icon
+        assert 'focusable="false"' in icon
+        assert icon.count("<path ") + icon.count("<rect ") + icon.count("<circle ") >= 3
     assert "grid-template-columns:repeat(2" not in index
 
 
@@ -70,14 +80,29 @@ def test_three_desk_pages_have_single_home_orb_and_seamless_body_background():
         assert "_desk_footer.html" in template
 
 
-def test_regulation_filter_controls_use_clean_readable_sans_typography():
+def test_regulation_filter_controls_use_unified_serif_typography():
     css = _read("static/css/regulations.css")
-    chip = css.split(".reg-source-chip{", 1)[1].split("}", 1)[0]
-    assert "font-family:var(--sans)" in chip and "font-size:13px" in chip and "font-weight:500" in chip
+    # 选择器须压过 desk.css 后加载的 .desk-page button{font:inherit}，否则胶囊会退回 16px 无衬线
+    chip = css.split(".reg-source-filter .reg-source-chip{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in chip and "font-size:13.5px" in chip and "font-weight:500" in chip
+    assert "line-height:1.5" in chip and "letter-spacing:.3px" in chip
+    small = css.split(".reg-source-filter .reg-source-chip small{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in small and "font-size:11.5px" in small and "font-weight:400" in small
+    active = css.split(".reg-source-filter .reg-source-chip.active{", 1)[1].split("}", 1)[0]
+    assert "font-weight:500" in active and "font-weight:600" not in active and "font-weight:700" not in active
     label = css.split(".reg-source-filter::before{", 1)[1].split("}", 1)[0]
-    assert "font-family:var(--sans)" in label and "font-weight:500" in label
+    assert "font-family:var(--serif)" in label and "font-size:13px" in label and "font-weight:600" in label
+    assert "letter-spacing:1px" in label
+    search = css.split(".reg-search input{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in search and "font-size:15px" in search
     placeholder = css.split(".reg-search input::placeholder{", 1)[1].split("}", 1)[0]
-    assert "font-family:var(--sans)" in placeholder and "font-style:normal" in placeholder
-    # 小号控件用现代无衬线，卷首/卡片标题仍保留典雅宋体层次
+    assert "font-family:var(--serif)" in placeholder and "font-style:normal" in placeholder
+    result = css.split(".reg-result-line{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in result and "font-size:13px" in result
+    empty = css.split(".reg-empty p{", 1)[1].split("}", 1)[0]
+    assert "font-family:var(--serif)" in empty
+    for chunk in (chip, small, label, search, placeholder, result, empty):
+        assert "var(--sans)" not in chunk
+    # 卷首/卡片标题仍保留原有典雅宋体层次
     assert "font-family:var(--serif);font-size:16.5px;font-weight:600" in css
     assert "font-family:var(--desk-serif);font-size:82px" in _read("static/css/desk.css")

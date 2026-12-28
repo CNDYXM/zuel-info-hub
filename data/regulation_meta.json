@@ -1,8 +1,8 @@
 {
-  "last_success": "2026-12-28T00:27:07+08:00",
-  "total": 70,
-  "sources": 7,
-  "added": 0,
-  "sites_attempted": 24,
+  "last_success": "2026-12-28T14:29:50+08:00",
+  "total": 455,
+  "sources": 30,
+  "added": 126,
+  "sites_attempted": 70,
   "errors": []
 }

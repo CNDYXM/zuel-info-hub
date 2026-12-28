@@ -1,0 +1,21 @@
+{
+  "last_success": "2026-12-28T13:32:54+08:00",
+  "sites_total": 1,
+  "sites_with_articles": 1,
+  "sites_failed": [],
+  "total": 1,
+  "elapsed_seconds": 0.01,
+  "sites_empty": [],
+  "raw_count": 1,
+  "merged_count": 1,
+  "added": 1,
+  "deleted": 0,
+  "expired": 0,
+  "daily": {
+    "surge": 1,
+    "ebb": 0,
+    "net": 1,
+    "updated_at": "2026-12-28T13:32:54+08:00"
+  },
+  "regulations_total": 0
+}

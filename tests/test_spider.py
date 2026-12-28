@@ -184,10 +184,10 @@ def test_finalize_below_threshold_keeps_old_cache(tmp_path):
             results.append({"name": f"s{i}", "ok": True, "error": None, "articles": [
                 _article(f"新文章{i}", f"https://law.zuel.edu.cn/2026/1225/c9a{i}/page.htm", now.date().isoformat())]})
         else:
-            results.append({"name": f"s{i}", "ok": True, "error": None, "articles": []})
+            results.append({"name": f"s{i}", "ok": False, "error": "TimeoutError", "articles": []})
     report = sp._finalize_crawl([{"name": f"s{i}"} for i in range(24)], results, str(out), now, time.monotonic())
     assert report["ok"] is False and report["wrote"] is False
-    assert report["sites_with_articles"] == 11
+    assert report["sites_with_articles"] == 11 and report["sites_ok"] == 11
     assert report["total"] == 1
     assert "保留上次缓存" in report["error"]
     assert out.read_bytes() == before

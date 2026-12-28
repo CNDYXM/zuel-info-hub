@@ -15,7 +15,7 @@ def test_cid_table_covers_all_sites_and_uses_formal_channels_or_excluded():
     source_names = {s["name"] for s in config.SOURCES}
     assert source_names <= set(CID_TABLE)
     assert any(key.startswith("跨站引用专栏") for key in CID_TABLE)
-    assert len(CID_CATEGORY_MAP) == sum(len(rows) for rows in CID_TABLE.values()) == 840
+    assert len(CID_CATEGORY_MAP) == sum(len(rows) for rows in CID_TABLE.values()) == 1048
     assert len(CID_CATEGORY_MAP) == len(CID_NAME_MAP) == len(CID_SITE_MAP)
     for cid, (name, category) in ((cid, pair) for rows in CID_TABLE.values() for cid, pair in rows.items()):
         assert cid.isdigit(), cid
@@ -25,8 +25,8 @@ def test_cid_table_covers_all_sites_and_uses_formal_channels_or_excluded():
     counts = Counter(CID_CATEGORY_MAP.values())
     assert counts["综合新闻"] >= 40 and counts["教学科研"] >= 50 and counts["讲座预告"] >= 15
     assert counts[EXCLUDED] == len(CID_EXCLUDED_SET) == 517
-    assert counts[REGULATIONS] == len(REGULATION_CIDS) == 20
-    # 24 个来源站点每个都有至少一个七日资讯正式频道，而不是只剩排除、制度典藏或兜底
+    assert counts[REGULATIONS] == len(REGULATION_CIDS) == 72
+    # 70 个来源站点每个都有至少一个七日资讯正式频道，而不是只剩排除、制度典藏或兜底
     for name in source_names:
         assert any(cat in allowed for _, cat in CID_TABLE[name].values()), name
     # 规章制度是独立常驻典藏，不是七个七日资讯频道之一；其他旧频道名不再出现

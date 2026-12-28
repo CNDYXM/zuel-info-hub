@@ -169,7 +169,7 @@ function renderSourceMenu(){
   const srcBtn = document.querySelector('.src-btn');
   if(srcBtn){
     srcBtn.classList.toggle('active', Boolean(currentSource));
-    srcBtn.title = currentSource ? '当前单位：' + currentSource + '（点击可更换）' : '按单位筛选：校级部门 / 教学学院';
+    srcBtn.title = currentSource ? '当前单位：' + currentSource + '（点击可更换）' : '按单位筛选：校级部门 / 教学学院 / 直属单位';
   }
   const scope = rawArticles.filter(function(a){
     return a && typeof a === 'object'
@@ -182,7 +182,7 @@ function renderSourceMenu(){
   const head = document.createElement('div');
   head.className = 'src-menu-head';
   const title = document.createElement('span');
-  title.textContent = '按单位筛选 · 24 个官网';
+  title.textContent = '按单位筛选 · ' + knownSources.length + ' 个官网';
   head.appendChild(title);
   if(currentSource){
     const clear = document.createElement('button');

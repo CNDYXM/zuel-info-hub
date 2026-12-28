@@ -1,4 +1,5 @@
 """v1.4.1：全部档位、无滚动条右栏、克制潮汐排版、悬浮快捷坞与案头三卷统一设计。"""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,9 +43,13 @@ def test_floating_dock_collapsed_orb_expands_three_two_plus_four_labels():
     assert 'class="float-group"' not in index and 'id="floatDock"' in index and 'id="floatToggle"' in index
     assert 'aria-expanded="false"' in index and 'aria-controls="floatMenu"' in index
     expected = [("新章", "更新日志", "章"), ("典藏", "规章制度", "典"), ("凡例", "声明须知", "凡")]
-    for main, sub, icon in expected:
-        assert f'<span class="float-main">{main}</span><span class="float-sub">{sub}</span>' in index
-    assert 'class="float-icon"' not in index and 'class="orb-count"' not in index
+    buttons = re.findall(r'<a\b[^>]*class="float-btn[^"]*"[^>]*>.*?</a>', index, re.S)
+    assert len(buttons) == 3
+    for block, (main, sub, icon) in zip(buttons, expected):
+        assert f'<span class="float-main">{main}</span><span class="float-sub">{sub}</span>' in block
+        assert block.index('class="float-icon"') < block.index('class="float-copy"')
+        assert block.count("<svg ") == 1
+    assert index.count('class="float-icon"') == 3 and 'class="orb-count"' not in index
     assert all(len(label) == 2 for label, _, _ in expected) and all(len(sub) == 4 for _, sub, _ in expected)
     # 默认全部链接 tabindex=-1 且 CSS 隐藏；展开才可操作
     assert index.count('class="float-btn') == 3 and index.count('tabindex="-1"') == 3
@@ -53,7 +58,10 @@ def test_floating_dock_collapsed_orb_expands_three_two_plus_four_labels():
     assert ".float-menu{" in css and "flex-direction:column-reverse" in css and "visibility:hidden" in css
     assert ".float-dock.open .float-btn{opacity:1;visibility:visible;transform:none;pointer-events:auto}" in css
     assert ".float-orb{" in css and "width:54px;height:54px;border-radius:50%" in css
-    assert ".orb-count{" not in css and ".float-icon{" not in css
+    icon_wrap = css.split(".float-icon{", 1)[1].split("}", 1)[0]
+    assert "width:20px;height:20px" in icon_wrap and "color:#e5bf78" in icon_wrap
+    assert ".float-icon svg{" in css and "width:20px;height:20px" in css.split(".float-icon svg{", 1)[1].split("}", 1)[0]
+    assert "[data-theme=\"dark\"] .float-icon{" in css and ".orb-count{" not in css
     assert "prefers-reduced-motion" not in css
 
 
@@ -90,4 +98,4 @@ def test_three_desk_pages_routes_render_shared_chrome_and_specific_content():
         for token in common:
             assert token in html, (uri, token)
         assert title in html and marker in html
-    assert "v1.4.2" in client.get("/changelog").get_data(as_text=True)
+    assert "v1.5.0" in client.get("/changelog").get_data(as_text=True)

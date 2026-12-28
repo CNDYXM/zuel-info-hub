@@ -45,7 +45,7 @@ GOOD_PATTERN = re.compile(
     r"/\d{4}/\d{4}/|/\d{4}/\d{2}\d{2}/|"
     r"info_|content_|art_|page\.htm|/page\.)")
 BAD_PATTERN = re.compile(
-    r"(/main\b|/index\b|/list\.|/services|/_redirect|"
+    r"(/main\b|/index\b|/list\.|/list-\d+\.html|/services|/_redirect|"
     r"#information|#notice|javascript:|"
     r"/map|/rss|/sitemap|/login|/register|/search)")
 BAD_TITLES = ["首页", "下一页", "上一页", "更多", "搜索", "登录", "注册",
@@ -322,8 +322,6 @@ def bs_extract_regulation_links(soup, base_url, src_name, column):
     （5866）这类父栏目下再分“语言文字”等子栏目的情况；仅扫描主内容容器，避免导航/友链噪声。
     """
     main = soup.select_one(".col_news_list") or soup.select_one(".news_list")
-    if main is None:
-        return []
     target = str(column.get("cid") or "")
     allow_child = bool(column.get("allow_child"))
     label = str(column.get("label") or "")
@@ -340,7 +338,11 @@ def bs_extract_regulation_links(soup, base_url, src_name, column):
             return
         # 与资讯流共用语义标题抽取：金融学院等列表把正文摘要、全部附件名塞在 .news_text，
         # 真正的标题只在 .news_title 里；直接取整段 <a> 文字会得到几百字的附件拼接。
-        title = " ".join(extract_anchor_title(anchor).split())
+        title_node = anchor.select_one(".column-news-title") if hasattr(anchor, "select_one") else None
+        if title_node is not None:
+            title = " ".join(title_node.get_text(" ", strip=True).split())
+        else:
+            title = " ".join(extract_anchor_title(anchor).split())
         if is_pdf and title.lower().endswith(".pdf"):
             title = title[:-4].rstrip()
         if len(title) < 4 or href in seen:
@@ -362,33 +364,61 @@ def bs_extract_regulation_links(soup, base_url, src_name, column):
             "column_cid": target,
         })
 
-    policy_blocks = main.select(".jzlb")
-    if policy_blocks:
-        for block in policy_blocks:
-            a = block.find("a", href=True)
-            if a is not None:
-                consume(a, block, external=True)
-    else:
-        for a in main.select("a[href]"):
-            consume(a, a.find_parent("li") or a.parent)
+    if main is not None:
+        policy_blocks = main.select(".jzlb")
+        if policy_blocks:
+            for block in policy_blocks:
+                a = block.find("a", href=True)
+                if a is not None:
+                    consume(a, block, external=True)
+        else:
+            list_items = main.select(".list_item")
+            if list_items:
+                # 纪委等页面仍给主容器加了 .col_news_list，但条目是旧式 .list_item，且可能是政策外链。
+                for node in list_items:
+                    for a in node.select("a[href]"):
+                        consume(a, node, external=True)
+            else:
+                for a in main.select("a[href]"):
+                    consume(a, a.find_parent("li") or a.parent)
+        return items
+
+    # 非常规模板一：人事部、纪委、财务部等旧版 WebPlus 的 .list_item，
+    # 既有校内文章也有党内法规/政策原文外链；只在这类明确条目容器内允许外链。
+    list_items = soup.select(".list_item")
+    if list_items:
+        for node in list_items:
+            for a in node.select("a[href]"):
+                consume(a, node, external=True)
+        return items
+
+    # 非常规模板二：财务部 .column-news-list > a.column-news-item（标题、日期各在子 span）。
+    column_items = soup.select("a.column-news-item[href]")
+    if column_items:
+        for a in column_items:
+            consume(a, a)
+        return items
+
+    # 非常规模板三：审计部旧式无类表格，只接收目标 cid 的文章；取最近的 tr，
+    # 避免外层布局表格把页脚日期混入条目。
+    for a in soup.find_all("a", href=True):
+        if extract_cid(urljoin(base_url, a.get("href", ""))) == target:
+            consume(a, a.find_parent("tr") or a.parent)
     return items
 
 
 def _next_regulation_page(soup, page_url):
     """只跟随主列表分页条的“下一页”；javascript:void(0) 的末页返回 None。"""
     main = soup.select_one(".col_news_list") or soup.select_one(".news_list")
-    if main is None:
-        return None
+    scope = main if main is not None else soup
     for cls in ("next", "last"):
-        a = main.select_one(f".page_nav a.{cls}[href]")
-        if a is None:
-            continue
-        href = (a.get("href") or "").strip()
-        if not href or href.startswith("#") or href.lower().startswith("javascript:"):
-            continue
-        nxt = urljoin(page_url, href)
-        if urlparse(nxt).hostname == urlparse(page_url).hostname and extract_cid(nxt) is None:
-            return nxt
+        for a in scope.select(f".page_nav a.{cls}[href]"):
+            href = (a.get("href") or "").strip()
+            if not href or href.startswith("#") or href.lower().startswith("javascript:"):
+                continue
+            nxt = urljoin(page_url, href)
+            if urlparse(nxt).hostname == urlparse(page_url).hostname and extract_cid(nxt) is None:
+                return nxt
     return None
 
 
@@ -717,8 +747,19 @@ def _merge_regulations(site_results, old_regulations):
             a = dict(raw)
             a["category"] = REGULATIONS_CATEGORY
             by_url[a["url"]] = a
-    merged = sorted(by_url.values(), key=lambda a: (a.get("date") or "", a.get("source") or ""), reverse=True)
-    return merged, len(set(by_url) - old_urls), columns_ok, errors
+    # 同一制度可能出现在主栏和镜像子栏（URL 不同、标题相同）；按去空白标题归一，
+    # 保留列表日期较新的版本，避免典藏馆并排出现重复文本。
+    best_by_title = {}
+    for a in by_url.values():
+        key = "".join(str(a.get("title") or "").split())
+        if not key:
+            continue
+        current = best_by_title.get(key)
+        if current is None or (a.get("date") or "") > (current.get("date") or ""):
+            best_by_title[key] = a
+    merged = sorted(best_by_title.values(), key=lambda a: (a.get("date") or "", a.get("source") or ""), reverse=True)
+    added = len({a.get("url") for a in merged} - old_urls)
+    return merged, added, columns_ok, errors
 
 
 def _update_daily_stats(output_path, now, added_count, expired_count):
@@ -763,6 +804,7 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
         for r in site_results
         if not r.get("ok")
     ]
+    sites_ok = sites_total - len(sites_failed)
     sites_empty = [r["name"] for r in site_results if r.get("ok") and not r.get("articles")]
     sites_with_articles = sum(1 for r in site_results if r.get("ok") and r.get("articles"))
     raw_count = sum(len(r.get("articles") or []) for r in site_results)
@@ -775,6 +817,7 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
         "processed_at": now_local().isoformat(timespec="seconds"),
         "elapsed_seconds": round(time.monotonic() - started_at, 2),
         "sites_total": sites_total,
+        "sites_ok": sites_ok,
         "sites_with_articles": sites_with_articles,
         "sites_failed": sites_failed,
         "sites_empty": sites_empty,
@@ -799,7 +842,9 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
         ],
     }
 
-    ratio = sites_with_articles / sites_total if sites_total else 0.0
+    # 健康度衡量“站点是否可达”。部分官网当前七日确实没有新发文属于正常空窗，
+    # 不应与超时/盾页失败混为一谈；若可达站点仍不足一半，则保留上一份完整缓存。
+    ratio = sites_ok / sites_total if sites_total else 0.0
     healthy = sites_total > 0 and ratio >= MIN_HEALTHY_SITE_RATIO and merged_count > 0
     if not healthy:
         reasons = []
@@ -808,7 +853,7 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
         else:
             if ratio < MIN_HEALTHY_SITE_RATIO:
                 reasons.append(
-                    f"有文章站点 {sites_with_articles}/{sites_total}（{ratio:.0%}）"
+                    f"可达站点 {sites_ok}/{sites_total}（{ratio:.0%}）"
                     f"低于健康阈值 {MIN_HEALTHY_SITE_RATIO:.0%}"
                 )
             if merged_count == 0:
@@ -881,6 +926,7 @@ def _finalize_crawl(sources, site_results, output_path, now, started_at):
     meta = {
         "last_success": report["processed_at"],
         "sites_total": sites_total,
+        "sites_ok": sites_ok,
         "sites_with_articles": sites_with_articles,
         "sites_failed": sites_failed,
         "total": len(final_articles),

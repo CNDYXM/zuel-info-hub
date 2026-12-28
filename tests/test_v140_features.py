@@ -23,12 +23,13 @@ def _read(rel):
 
 def test_regulations_restore_exact_old_classification_and_columns():
     assert config.REGULATIONS_CATEGORY == "规章制度"
-    assert REGULATION_CIDS == {
+    original = {
         "5737", "5865", "5866", "18011", "17473", "1120", "1157", "4123", "4135", "4152",
         "2768", "4845", "10903", "7025", "17645", "8593", "8630", "8631", "8632", "14584",
     }
+    assert original < REGULATION_CIDS and len(REGULATION_CIDS) == 72
     columns = [(site, c["cid"]) for site, cols in config.REGULATION_COLUMNS.items() for c in cols]
-    assert len(columns) == 18 and len({cid for _, cid in columns}) == 18
+    assert len(columns) == 70 and len({cid for _, cid in columns}) == 70
     assert {cid for _, cid in columns} < REGULATION_CIDS
     assert all(cid.isdigit() and path.startswith("/") for cols in config.REGULATION_COLUMNS.values() for c in cols for cid, path in [(c["cid"], c["path"])])
     assert set(config.REGULATION_COLUMNS) == {s["name"] for s in config.SOURCES if s["name"] in {site for site, _ in columns}}
@@ -44,8 +45,8 @@ def test_real_archive_data_is_history_wide_and_never_in_seven_day_feed():
     assert all(len(a["title"]) <= 75 and ".pdf" not in a["title"].lower() and "附件1" not in a["title"] for a in archive)
     assert all(a["category"] == "规章制度" and a.get("source") and a.get("title") and a.get("url") for a in archive)
     dated = sorted(a["date"] for a in archive if a.get("date"))
-    # 真实历史跨度：既有 2026，也保留 2020–2022 等早于七日窗口的旧制度，还有 PDF 原件与政策外链
-    assert dated[0].startswith("2020-") and dated[-1].startswith("2026-")
+    # 真实历史跨度：既有 2026，也保留早于七日窗口的旧制度（扩容后最早到 2012），还有 PDF 原件与政策外链
+    assert dated[0] < "2020-" and dated[-1].startswith("2026-")
     assert sum(not a.get("date") for a in archive) >= 2
     assert sum(a["url"].lower().endswith(".pdf") for a in archive) >= 2
     assert any("gov.cn" in a["url"] or "moe.gov.cn" in a["url"] for a in archive)

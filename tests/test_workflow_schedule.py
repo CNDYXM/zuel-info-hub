@@ -1,43 +1,69 @@
-"""验证 GitHub Actions 的 UTC cron 精确对应指定的北京时间表。"""
+"""验证 UTC cron、错峰备用触发与轻量门控在 workflow 中的接线。"""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW_PATH = ROOT / ".github" / "workflows" / "pages.yml"
+
+
+def _workflow_text():
+    return WORKFLOW_PATH.read_text(encoding="utf-8")
 
 
 def _cron_fields():
-    text = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    text = _workflow_text()
     crons = re.findall(r"^\s*-\s*cron:\s*['\"]([^'\"]+)['\"]", text, re.M)
-    assert len(crons) == 1
-    minute, hour, dom, month, dow = crons[0].split()
-    return minute, hour, dom, month, dow
+    fields = [cron.split() for cron in crons]
+    assert all(len(entry) == 5 for entry in fields)
+    return fields
 
 
-def _expand_hours(spec):
+def _expand_values(spec, minimum, maximum):
     values = set()
     for part in spec.split(","):
         if "-" in part:
             start, end = map(int, part.split("-"))
+            assert minimum <= start <= end <= maximum
             values.update(range(start, end + 1))
         else:
-            values.add(int(part))
+            value = int(part)
+            assert minimum <= value <= maximum
+            values.add(value)
     return values
 
 
-def test_schedule_is_beijing_odd_nights_business_hours_and_evening_slots():
-    minute, hour_spec, dom, month, dow = _cron_fields()
-    assert minute == "0" and dom == month == dow == "*"
-    utc_hours = _expand_hours(hour_spec)
-    assert utc_hours == {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 17, 19, 21, 23}
-    # GitHub cron 按 UTC；北京时间 = UTC+8，跨日的 UTC 17/19/21/23 对应次日凌晨 01/03/05/07
-    beijing_hours = {(h + 8) % 24 for h in utc_hours}
-    expected = {1, 3, 5, 7} | set(range(8, 18)) | {19, 21, 23}
-    assert beijing_hours == expected
-    assert len(utc_hours) == 17
+def test_schedule_has_primary_and_two_off_peak_backups_for_every_target_hour():
+    entries = _cron_fields()
+    assert len(entries) == 3
+
+    minute_sets = [_expand_values(entry[0], 0, 59) for entry in entries]
+    assert minute_sets == [{0}, {20}, {40}]
+    assert all(entry[2:] == ["*", "*", "*"] for entry in entries)
+
+    expected_utc_hours = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 17, 19, 21, 23}
+    for entry in entries:
+        assert _expand_values(entry[1], 0, 23) == expected_utc_hours
+
+    # 每个目标整点都有 :00/:20/:40 三次机会；相邻触发至少间隔 20 分钟，远高于 GitHub 的 5 分钟下限。
+    all_minutes = sorted(minute for minutes in minute_sets for minute in minutes)
+    assert all_minutes == [0, 20, 40]
+    gaps = [b - a for a, b in zip(all_minutes, all_minutes[1:])] + [60 - all_minutes[-1]]
+    assert min(gaps) >= 20
+    assert sum(len(minutes) * len(expected_utc_hours) for minutes in minute_sets) == 51
+
+    # GitHub cron 按 UTC；北京时间 = UTC+8，跨日的 UTC 17/19/21/23 对应次日凌晨 01/03/05/07。
+    beijing_hours = {(hour + 8) % 24 for hour in expected_utc_hours}
+    expected_targets = {1, 3, 5, 7} | set(range(8, 18)) | {19, 21, 23}
+    assert beijing_hours == expected_targets
+    assert len(expected_targets) == 17
+
+    from scripts.schedule_gate import TARGET_HOURS
+
+    assert set(TARGET_HOURS) == expected_targets
 
 
 def test_schedule_documentation_matches_workflow():
-    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    workflow = _workflow_text()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "'0 0-9,11,13,15,17,19,21,23 * * *'" in workflow
     assert "UTC `0 0-9,11,13,15,17,19,21,23 * * *`" in readme
@@ -46,8 +72,43 @@ def test_schedule_documentation_matches_workflow():
     assert "每天 17 次" in readme
 
 
+def test_gate_runs_before_build_and_only_false_skips_scheduled_builds():
+    workflow = _workflow_text()
+    gate_at = workflow.index("\n  gate:\n")
+    build_at = workflow.index("\n  build:\n")
+    deploy_at = workflow.index("\n  deploy:\n")
+    assert gate_at < build_at < deploy_at
+    gate_block = workflow[gate_at:build_at]
+    build_block = workflow[build_at:deploy_at]
+
+    # 只读、轻量、独立门控：不安装依赖、不运行抓取，只在检出后调用标准库脚本。
+    assert "timeout-minutes: 5" in gate_block
+    assert "permissions:\n      contents: read" in gate_block
+    assert "sparse-checkout: scripts/schedule_gate.py" in gate_block
+    assert "pip install" not in gate_block
+    assert "outputs:\n      should_run: ${{ steps.gate.outputs.should_run }}" in gate_block
+    assert "id: gate" in gate_block
+    assert "EVENT_NAME: ${{ github.event_name }}" in gate_block
+    assert "workflow_dispatch:" in workflow
+
+    # 先写默认 true，再运行脚本；脚本异常由 || 分支告警，输出未被改成 false 时继续构建。
+    default_at = gate_block.index('echo "should_run=true" >> "$GITHUB_OUTPUT"')
+    script_at = gate_block.index('python3 scripts/schedule_gate.py --event-name "$EVENT_NAME"')
+    fallback_at = gate_block.index("|| echo \"::warning::")
+    assert default_at < script_at < fallback_at
+    assert '--github-output "$GITHUB_OUTPUT"' in gate_block
+
+    # 只有明确收到字符串 false 才跳过；门控失败、超时、无输出时表达式均为真（fail-open）。
+    assert "needs: gate" in build_block
+    assert "if: ${{ !cancelled() && needs.gate.outputs.should_run != 'false' }}" in build_block
+    assert "needs: build" in workflow[deploy_at:]
+
+    # 保留工作流级串行化：不取消正在进行的抓取/发布，只允许一个待运行实例。
+    assert "concurrency:\n  group: github-pages\n  cancel-in-progress: false" in workflow
+
+
 def test_workflow_self_heals_browser_dependencies_and_crawl_without_apt_by_default():
-    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    workflow = _workflow_text()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     spider = (ROOT / "spiders" / "zuel_spider.py").read_text(encoding="utf-8")
     probe = (ROOT / "scripts" / "check_browser.py").read_text(encoding="utf-8")

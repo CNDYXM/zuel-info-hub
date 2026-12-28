@@ -6,8 +6,13 @@ on:
     #   01、03、05、07 点 → 前一天 UTC 17、19、21、23 点
     #   08 至 17 点每小时一次 → UTC 00 至 09 点
     #   19、21、23 点 → UTC 11、13、15 点
-    # 合并为 UTC 小时：00-09,11,13,15,17,19,21,23；每天共 17 次。
+    # 目标档为 UTC 小时 00-09,11,13,15,17,19,21,23；每天仍为 17 个目标档。
+    # GitHub Actions 的 schedule 只是尽力而为：整点高峰可能排队数十分钟甚至丢弃事件。
+    # 每个整点设 :00 主触发与 :20、:40 两次错峰备用；北京时间与 UTC 分钟相同。
+    # 备用是否真正构建由 gate 按“实际启动时间”和线上 last_update 决定，避免重复抓取。
     - cron: '0 0-9,11,13,15,17,19,21,23 * * *'
+    - cron: '20 0-9,11,13,15,17,19,21,23 * * *'
+    - cron: '40 0-9,11,13,15,17,19,21,23 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +25,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+    steps:
+      # 只读轻量门控：用标准库比对最近目标档与线上数据；手动触发始终执行。
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/schedule_gate.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: 判断线上数据是否已覆盖最近目标档
+        id: gate
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PYTHONUTF8: '1'
+        run: |
+          # 默认放行：脚本缺失、崩溃或输出未写入时宁可多巡览一次，也不漏掉更新。
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+          python3 scripts/schedule_gate.py --event-name "$EVENT_NAME" --github-output "$GITHUB_OUTPUT" \
+            || echo "::warning::调度门控脚本异常，保留 should_run=true，按 fail-open 继续巡览"
+
   build:
+    needs: gate
+    # 只有门控明确给出 false 才跳过；门控失败、超时或尚无输出都继续构建。
+    if: ${{ !cancelled() && needs.gate.outputs.should_run != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -83,7 +119,7 @@ jobs:
 
       - name: 定时巡览并写入近期文章（失败自动重试）
         shell: bash
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           # 健康度不足时爬虫会保留上一份完整缓存并非零退出，因此重试不会破坏线上数据
           for attempt in 1 2; do
