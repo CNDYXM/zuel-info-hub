@@ -1,4 +1,4 @@
-"""v1.4.1：全部档位、无滚动条右栏、克制潮汐排版、悬浮快捷坞与案头三卷统一设计。"""
+"""v1.2.1：全部档位、无滚动条右栏、克制潮汐排版、悬浮快捷坞与案头三卷统一设计。"""
 import re
 from pathlib import Path
 
@@ -15,8 +15,8 @@ def test_time_labels_end_with_all_and_no_near7_visible_label():
     for days, label in [(1, "今日"), (3, "近3日"), (5, "近5日"), (7, "全部")]:
         assert f'data-days="{days}"' in index and f'>{label}</button>' in index
         assert f"{days}: '{label}'" in js
-    assert "近7日" not in index and "近七日今存" not in index and "'全部今存'" in js
-    assert "days === 7 ? '全部当前收录" in js
+    assert ">近7日</button>" not in index and "近七日今存" not in index and "'全部今存'" in js
+    assert "当前全部收录" in js and "'内发布'" in js
 
 
 def test_right_panel_has_no_scrollbar_and_compact_tide_not_boxes():
@@ -98,4 +98,4 @@ def test_three_desk_pages_routes_render_shared_chrome_and_specific_content():
         for token in common:
             assert token in html, (uri, token)
         assert title in html and marker in html
-    assert "v1.6.0" in client.get("/changelog").get_data(as_text=True)
+    assert "v1.3.2" in client.get("/changelog").get_data(as_text=True)

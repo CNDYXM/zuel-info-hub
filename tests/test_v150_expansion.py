@@ -1,4 +1,4 @@
-"""v1.5.0：官网来源扩容、旧模板制度抓取、标题去重与可达性健康判据。"""
+"""v1.3.0：官网来源扩容、旧模板制度抓取、标题去重与可达性健康判据。"""
 import json
 from collections import Counter
 from pathlib import Path

@@ -13,6 +13,7 @@
 <script src="{{ asset_prefix }}/vendor/marked.min.js"></script>
 <link rel="stylesheet" href="{{ asset_prefix }}/css/changelog.css">
 <link rel="stylesheet" href="{{ asset_prefix }}/css/desk.css">
+<link rel="stylesheet" href="{{ asset_prefix }}/css/tooltip.css">
 </head>
 <body class="desk-page desk-changelog">
 {% set desk_nav_title = '更新日志' %}
@@ -50,6 +51,7 @@ window.ZUEL_CONFIG = {
   apiBase: {{ api_base|tojson }}
 };
 </script>
+<script src="{{ asset_prefix }}/js/tooltip.js"></script>
 <script src="{{ asset_prefix }}/js/changelog.js"></script>
 </body>
 </html>

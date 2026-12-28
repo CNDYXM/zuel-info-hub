@@ -102,7 +102,7 @@ def test_category_metadata_is_single_source_with_seven_formal_channels():
     assert config.CATEGORIES == ("综合新闻", "通知公告", "教学科研", "讲座预告", "师生远方", "党建群团", "就业实习")
     assert tuple(config.CATEGORY_META) == config.CATEGORIES
     assert "师生远方" in config.CATEGORY_META
-    assert config.CATEGORY_META["师生远方"]["hint"] == "学工团学、校园活动与师生风采"
+    assert config.CATEGORY_META["师生远方"]["hint"] == "学工团学与师生风采"
     assert config.FALLBACK_CATEGORY == "其他资讯" and config.FALLBACK_CATEGORY not in config.CATEGORIES
     assert config.EXCLUDED_CATEGORY == "不收录" and config.EXCLUDED_CATEGORY not in config.CATEGORIES
     assert "学子风采" not in config.CATEGORY_META

@@ -10,6 +10,7 @@
 </script>
 <link rel="stylesheet" href="{{ asset_prefix }}/css/regulations.css">
 <link rel="stylesheet" href="{{ asset_prefix }}/css/desk.css">
+<link rel="stylesheet" href="{{ asset_prefix }}/css/tooltip.css">
 </head>
 <body class="desk-page desk-regulations">
 {% set desk_nav_title = '规章制度' %}
@@ -75,6 +76,7 @@ window.ZUEL_CONFIG = {
   regulationsMeta: {{ regulations_meta|tojson }}
 };
 </script>
+<script src="{{ asset_prefix }}/js/tooltip.js"></script>
 <script src="{{ asset_prefix }}/js/regulations.js"></script>
 </body>
 </html>

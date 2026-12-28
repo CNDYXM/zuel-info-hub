@@ -1,4 +1,4 @@
-"""v1.4.0：三维筛选、今日涨退潮、常驻规章制度馆。"""
+"""v1.2.0：三维筛选、今日涨退潮、常驻规章制度馆。"""
 import json
 import time
 from collections import Counter
@@ -185,7 +185,7 @@ def test_v140_frontend_wiring_for_three_filters_and_archive():
     for days, label in [(1, "今日"), (3, "近3日"), (5, "近5日"), (7, "全部")]:
         assert f'data-days="{days}"' in index and f'>{label}</button>' in index
         assert f"{days}: '{label}'" in js
-    assert "近7日" not in index and 'id="chipTime"' in index
+    assert ">近7日<" not in index and 'id="chipTime"' in index
     for token in ("currentTimeRange", "articleWithinDays", "getArticleDay", "filterByTime", "renderDailyFlow", "knownSourceGroups", "sourceGroups", "净变化", "全部今存"):
         assert token in js or token in index or token in css, token
     assert "!articleWithinDays(a, currentTimeRange)" in js

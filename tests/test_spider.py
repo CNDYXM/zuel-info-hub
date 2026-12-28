@@ -80,7 +80,7 @@ def test_clean_title_preserves_full_title_and_display_layer_clamps_to_60():
     assert not hasattr(sp, "truncate_title")
     front = (Path(__file__).resolve().parents[1] / "static" / "js" / "index.js").read_text(encoding="utf-8")
     assert "MAX_TITLE_CHARS = 60" in front and "chars.slice(0, MAX_TITLE_CHARS - 1)" in front
-    assert "if(titleText !== fullTitle) link.title = fullTitle" in front
+    assert "if(titleText !== fullTitle) link.dataset.tooltip = fullTitle" in front
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -110,8 +110,10 @@ def test_clean_title_does_not_remove_dates_that_are_part_of_title(raw):
     assert sp.clean_title(raw) == raw
 
 
-def test_bs_extract_links_prefers_semantic_title_over_noisy_anchor_and_uses_full_title_attr():
+def test_bs_extract_links_prefers_semantic_title_over_noisy_anchor_and_uses_full_title_attr(monkeypatch):
     from bs4 import BeautifulSoup
+    # 固定巡览日，避免测试在自然日推进后受 7 日窗口滚动影响
+    monkeypatch.setattr(sp, "now_local", lambda: datetime(2026, 12, 28, 12, 0, tzinfo=TZ))
 
     html = """
     <ul class="list">

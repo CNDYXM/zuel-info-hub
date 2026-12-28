@@ -609,20 +609,6 @@ body {
 .float-dock.open .orb-seal{transform:rotate(-8deg) translateY(-1px) scale(.94)}
 .float-dock.open .orb-ring{animation:none;opacity:.24;transform:scale(.95)}
 
-/* ── 自定义悬浮框 ── */
-.zuel-tooltip {
-  position: fixed; z-index: 9999;
-  background: var(--paper-card); color: var(--ink);
-  font-family: var(--font-display); font-size: 12px;
-  padding: 6px 12px; border-radius: 4px;
-  box-shadow: var(--shadow-hover);
-  pointer-events: none; opacity: 0;
-  transition: opacity 0.15s;
-  border: 1px solid var(--gold);
-  max-width: 220px; line-height: 1.6;
-}
-.zuel-tooltip.show { opacity: 1; }
-
 /* ── 移动端概览：桌面隐藏，窄屏在文章流顶部呈现“今日潮讯” ── */
 .mobile-overview { display: none; }
 @keyframes overview-in {
@@ -729,7 +715,7 @@ body {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   v1.4.0 · 三维筛选 / 涨潮退潮 / 案头规章
+   v1.2.0 · 三维筛选 / 涨潮退潮 / 案头规章
    ═══════════════════════════════════════════════════════════ */
 :root {
   --flow-surge: #446b62;

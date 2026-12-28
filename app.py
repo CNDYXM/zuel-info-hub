@@ -35,7 +35,7 @@ _last_summary = {}
 _last_refresh_started = 0.0
 _refresh_hits = {}
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.3.2"
 DECLARATION_UPDATED = "2026-12-27"
 APP_AUTHOR = "江渡秋"
 

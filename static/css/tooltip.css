@@ -1,0 +1,26 @@
+/* 全站统一悬浮提示：宣纸底、细金边、墨色宋体；浅深主题各自保持温润对比。 */
+.zuel-tooltip{
+  --tip-paper:#fffdf8;
+  --tip-ink:#1f2c33;
+  --tip-border:#9d783d;
+  --tip-shadow:0 8px 22px rgba(31,43,46,.14),0 1px 2px rgba(31,43,46,.08);
+  position:fixed;left:0;top:0;z-index:9999;
+  display:block;width:max-content;max-width:min(420px,calc(100vw - 24px));
+  padding:7px 14px;border:1px solid var(--tip-border);border-radius:8px;
+  background:var(--tip-paper);color:var(--tip-ink);box-shadow:var(--tip-shadow);
+  font-family:'Noto Serif SC','Noto Serif CJK SC','Source Han Serif SC','STSong','SimSun',Georgia,serif;
+  font-size:13px;font-weight:500;line-height:1.65;letter-spacing:.35px;text-align:center;
+  white-space:normal;overflow-wrap:anywhere;pointer-events:none;
+  visibility:hidden;opacity:0;transform:translateY(-2px);
+  transition:opacity .14s ease,transform .14s ease,visibility .14s;
+}
+.zuel-tooltip.show{visibility:visible;opacity:1;transform:translateY(0)}
+[data-theme="dark"] .zuel-tooltip{
+  --tip-paper:#25221e;
+  --tip-ink:#f5e8cc;
+  --tip-border:#c7a15b;
+  --tip-shadow:0 9px 24px rgba(0,0,0,.36),0 1px 0 rgba(255,239,200,.06);
+}
+@media (max-width:640px){
+  .zuel-tooltip{font-size:12.5px;padding:6px 12px;max-width:calc(100vw - 20px)}
+}

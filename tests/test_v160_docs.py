@@ -1,4 +1,4 @@
-"""v1.6.0：公开更新日志只讲功能体验，技术细节仅保存在仓库内技术日志。"""
+"""v1.3.2：公开更新日志只讲功能体验，技术细节仅保存在仓库内技术日志。"""
 import re
 from pathlib import Path
 
@@ -17,9 +17,9 @@ def test_public_changelog_is_plain_language_without_implementation_terms():
         assert forbidden.lower() not in public.lower(), forbidden
     # 原生 HTML 仅用于版本日期徽签，没有其他技术向嵌入标签
     spans = re.findall(r"<span[^>]*>", public)
-    assert len(spans) == 15 and all('class="version-date"' in s for s in spans)
-    assert public.count("</span>") == 15
-    assert "v1.6.0" in public and "清除全部" in public and "自动更新更准时" in public
+    assert len(spans) == 16 and all('class="version-date"' in s for s in spans)
+    assert public.count("</span>") == 16
+    assert "v1.3.2" in public and "清除全部" in public and "自动更新更准时" in public and "版本编号重新梳理" in public
     assert "CHANGELOG.dev" not in public
 
 
@@ -27,8 +27,8 @@ def test_internal_changelog_retains_detailed_engineering_record_and_versions_mat
     public = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     technical = (ROOT / "CHANGELOG.dev.md").read_text(encoding="utf-8")
     assert _versions(public) == _versions(technical)
-    assert _versions(public)[:3] == ["v1.6.0", "v1.5.0", "v1.4.2"]
-    assert len(_versions(public)) == 15
+    assert _versions(public)[:4] == ["v1.3.2", "v1.3.1", "v1.3.0", "v1.2.2"]
+    assert len(_versions(public)) == 16
     for required in ("relay.yml", "schedule_relay.py", "_update_daily_stats", "getScopedDailyFlow", "surge_by_category_source", "desk-orb", "自动化测试", "203", "pytest"):
         assert required in technical, required
     # 技术日志不进入静态站点对外 API；公开构建只读取公开版

@@ -45,7 +45,7 @@ SOURCES = [
     {"name": "创业学院", "category": "通知公告", "url": "https://cyxy.zuel.edu.cn"},
     {"name": "学生资助管理中心", "category": "通知公告", "url": "https://xszz.zuel.edu.cn"},
     {"name": "心理咨询中心", "category": "通知公告", "url": "https://xlzx.zuel.edu.cn"},
-    # ── v1.5.0 扩容：职能部门、直属单位、教学学院与研究中心官网 ──
+    # ── v1.3.0 扩容：职能部门、直属单位、教学学院与研究中心官网 ──
     {"name": "党委办公室、学校办公室、督察办公室", "category": "通知公告", "url": "https://office.zuel.edu.cn"},
     {"name": "政策研究与法治办公室", "category": "通知公告", "url": "https://zyfz.zuel.edu.cn"},
     {"name": "纪委办公室、监察工作部、党委巡察办公室", "category": "通知公告", "url": "https://jw.zuel.edu.cn"},
@@ -104,7 +104,7 @@ CATEGORY_META = {
     "通知公告": {"icon": "📋", "tag_class": "tag-notice", "tone": "notice"},
     "教学科研": {"icon": "📖", "tag_class": "tag-notice", "tone": "edu"},
     "讲座预告": {"icon": "🎤", "tag_class": "tag-lecture", "tone": "lecture"},
-    "师生远方": {"icon": "👤", "tag_class": "tag-news", "tone": "people", "hint": "学工团学、校园活动与师生风采"},
+    "师生远方": {"icon": "👤", "tag_class": "tag-news", "tone": "people", "hint": "学工团学与师生风采"},
     "党建群团": {"icon": "🚩", "tag_class": "tag-lecture", "tone": "party"},
     "就业实习": {"icon": "💼", "tag_class": "tag-job", "tone": "job"},
 }
@@ -126,7 +126,7 @@ REGULATION_META = {
     "title": "规章制度",
     "kicker": "案头常备 · 历久常新",
 }
-# 历史全量抓取的真实列表地址；v1.5.0 扩充到各学院、职能部门与直属单位。5737 是教务部父栏目，实际展示与 5865 相同；
+# 历史全量抓取的真实列表地址；v1.3.0 扩充到各学院、职能部门与直属单位。5737 是教务部父栏目，实际展示与 5865 相同；
 # 8593 现展示“党规党纪”并归党建，不把其文章误收入制度库。其余空栏目也保留在清单中，便于日后新增自动收录。
 REGULATION_COLUMNS = {
     "教务部": [

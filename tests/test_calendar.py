@@ -20,7 +20,7 @@ require(process.argv[1]);
 const data = window.ZUEL_CALENDAR_DATA;
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const start = src.indexOf('// ── 农历与二十四节气');
-const end = src.indexOf('// ── 自定义悬浮框', start);
+const end = src.indexOf('// ── 本地农历与节气', start);
 const pure = src.slice(start, end);
 const ns = src.indexOf('function normalizeOfficialLunar(payload)');
 const ne = src.indexOf('function readOfficialLunarCache', ns);

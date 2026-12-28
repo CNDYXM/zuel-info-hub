@@ -15,7 +15,7 @@ function syncThemeButton(theme){
   btn.textContent = theme === 'dark' ? '☀️' : '🌙';
   btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
   btn.setAttribute('aria-label', theme === 'dark' ? '切换为浅色模式' : '切换为深色模式');
-  btn.title = theme === 'dark' ? '朝夕切换（当前深色）' : '朝夕切换（当前浅色）';
+  btn.setAttribute('data-tooltip', '朝夕切换');
 }
 function applyTheme(theme){
   document.documentElement.setAttribute('data-theme', theme);

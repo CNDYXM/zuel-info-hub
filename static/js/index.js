@@ -35,7 +35,7 @@ function syncThemeButton(theme){
   btn.textContent = theme === 'dark' ? '☀️' : '🌙';
   btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
   btn.setAttribute('aria-label', theme === 'dark' ? '切换为浅色模式' : '切换为深色模式');
-  btn.title = theme === 'dark' ? '朝夕切换（当前深色）' : '朝夕切换（当前浅色）';
+  btn.setAttribute('data-tooltip', '朝夕切换');
 }
 (function(){
   const h = new Date().getHours();
@@ -169,7 +169,7 @@ function renderSourceMenu(){
   const srcBtn = document.querySelector('.src-btn');
   if(srcBtn){
     srcBtn.classList.toggle('active', Boolean(currentSource));
-    srcBtn.title = currentSource ? '当前单位：' + currentSource + '（点击可更换）' : '按单位筛选：校级部门 / 教学学院 / 直属单位';
+    srcBtn.setAttribute('data-tooltip', currentSource ? '更换单位' : '筛选单位');
   }
   const scope = rawArticles.filter(function(a){
     return a && typeof a === 'object'
@@ -205,7 +205,7 @@ function renderSourceMenu(){
       btn.className = 'src-item' + (active ? ' active' : '') + (!cnt && !active ? ' is-empty' : '');
       btn.dataset.source = name;
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      btn.title = name + '：当前其他条件下 ' + cnt + ' 篇';
+      btn.dataset.tooltip = name;
       const label = document.createElement('span'); label.className = 'src-name'; label.textContent = name;
       const num = document.createElement('span'); num.className = 'src-count'; num.textContent = String(cnt);
       btn.append(label, num);
@@ -292,12 +292,12 @@ function updateLastUpdateText(){
   if(!last) return;
   if(!dataMeta.last_update){
     last.textContent = '尚未巡览';
-    last.removeAttribute('title');
+    last.removeAttribute('data-tooltip');
     return;
   }
   const full = formatLastUpdate(dataMeta.last_update);
-  last.title = '上次成功巡览：' + full;
-  // 320px 极窄屏只显示时分，避免与左侧品牌挤在一起；完整日期留在 title 中
+  last.dataset.tooltip = '上次巡览 ' + full;
+  // 320px 极窄屏只显示时分，避免与左侧品牌挤在一起；完整日期留在悬浮提示中
   if(window.innerWidth <= 350){
     const hm = String(dataMeta.last_update).split(' ')[1] || full;
     last.textContent = '巡于 ' + hm;
@@ -450,7 +450,7 @@ function renderMobileOverview(total, counts, cats, tide){
       chip.dataset.category = cat;
       chip.setAttribute('aria-pressed', active ? 'true' : 'false');
       const hint = getCategoryHint(cat);
-      if(hint){ chip.title = hint; chip.setAttribute('aria-label', cat + '：' + hint + '，' + counts[cat] + ' 篇'); }
+      if(hint){ chip.dataset.tooltip = hint; chip.setAttribute('aria-label', cat + '：' + hint + '，' + counts[cat] + ' 篇'); }
       chip.style.setProperty('--chip-delay', (Math.min(index, 8) * 38) + 'ms');
       const dot = document.createElement('span');
       dot.className = 'mo-chip-dot mo-tone-' + getCategoryTone(cat);
@@ -527,12 +527,9 @@ function renderDailyFlow(){
     el.classList.toggle('negative', net < 0);
   });
   const scopeLabel = '今日潮汐，当前范围：' + flow.scope + '（仅统计今日事件，不受发布时间筛选影响）';
-  const scopeTitle = scopeLabel + '。涨潮：今日新收录；退潮：今日满七日自然到期。';
   ['tideFlow', 'moFlow'].forEach(function(id){
     const el = document.getElementById(id);
-    if(!el) return;
-    el.setAttribute('aria-label', scopeLabel);
-    el.title = scopeTitle;
+    if(el) el.setAttribute('aria-label', scopeLabel);
   });
 }
 
@@ -582,7 +579,7 @@ function renderStats(){
       btn.dataset.category = cat;
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       const hint = getCategoryHint(cat);
-      if(hint){ btn.title = hint; btn.setAttribute('aria-label', cat + '：' + hint + '，' + counts[cat] + ' 篇'); }
+      if(hint){ btn.dataset.tooltip = hint; btn.setAttribute('aria-label', cat + '：' + hint + '，' + counts[cat] + ' 篇'); }
       btn.textContent = getCategoryIcon(cat) + ' ' + cat + ' ';
       const cnt = document.createElement('span');
       cnt.className = 'count';
@@ -611,7 +608,7 @@ function renderStats(){
     const active = currentTimeRange === days;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    btn.title = days === 7 ? '全部当前收录：' + cnt + ' 篇（抓取窗口为近 7 个自然日）' : getTimeLabel(days) + '内发布：' + cnt + ' 篇';
+    btn.dataset.tooltip = days === 7 ? '当前全部收录' : getTimeLabel(days) + '内发布';
   });
   renderSourceMenu();
 
@@ -628,7 +625,7 @@ function renderStats(){
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'stat-item dist-item' + (currentCategory === cat ? ' is-current' : '');
-      row.title = '点击按「' + cat + '」筛选';
+      row.dataset.tooltip = '按「' + cat + '」筛选';
       row.setAttribute('aria-pressed', currentCategory === cat ? 'true' : 'false');
       const label = document.createElement('span');
       label.className = 'label';
@@ -721,11 +718,11 @@ function renderArticles(){
       link.rel = 'noopener noreferrer';
       link.textContent = titleText;
       // 页面仍按最长 60 字用 … 收束，但数据与悬停提示保留完整标题
-      if(titleText !== fullTitle) link.title = fullTitle;
+      if(titleText !== fullTitle) link.dataset.tooltip = fullTitle;
       title.appendChild(link);
     }else{
       title.textContent = titleText;
-      if(titleText !== fullTitle) title.title = fullTitle;
+      if(titleText !== fullTitle) title.dataset.tooltip = fullTitle;
       card.classList.add('is-unlinked');
     }
 
@@ -772,37 +769,37 @@ function updateActiveFilters(){
   if(currentCategory){
     const hint = getCategoryHint(currentCategory);
     ca.textContent = currentCategory;
-    ca.title = hint || ('分类：' + currentCategory);
+    if(hint) ca.dataset.tooltip = hint; else ca.removeAttribute('data-tooltip');
     ca.setAttribute('aria-label', '分类：' + currentCategory + (hint ? '，' + hint : ''));
     ca.style.display = 'inline-block';
     show = true;
   }else{
     ca.style.display = 'none';
-    ca.removeAttribute('title');
+    ca.removeAttribute('data-tooltip');
     ca.removeAttribute('aria-label');
   }
   if(currentSource){
     cs.textContent = currentSource;
-    cs.title = '单位：' + currentSource;
+    cs.removeAttribute('data-tooltip');
     cs.setAttribute('aria-label', '单位：' + currentSource);
     cs.style.display = 'inline-block';
     show = true;
   }else{
     cs.style.display = 'none';
-    cs.removeAttribute('title');
+    cs.removeAttribute('data-tooltip');
     cs.removeAttribute('aria-label');
   }
   if(ct){
     if(currentTimeRange !== 7){
       const timeLabel = getTimeLabel(currentTimeRange);
       ct.textContent = timeLabel;
-      ct.title = '发布时间：' + timeLabel;
+      ct.removeAttribute('data-tooltip');
       ct.setAttribute('aria-label', '发布时间：' + timeLabel);
       ct.style.display = 'inline-block';
       show = true;
     }else{
       ct.style.display = 'none';
-      ct.removeAttribute('title');
+      ct.removeAttribute('data-tooltip');
       ct.removeAttribute('aria-label');
     }
   }
@@ -1079,26 +1076,6 @@ function getTide(n){
   return {level:'小潮',icon:'🌊',color:'var(--tide-low)'};
 }
 
-// ── 自定义悬浮框 ──
-(function(){
-  var tip = document.createElement('div');
-  tip.className = 'zuel-tooltip';
-  document.body.appendChild(tip);
-  document.addEventListener('mouseover',function(e){
-    var el = e.target && e.target.closest ? e.target.closest('[data-tooltip]') : null;
-    if(!el){ tip.classList.remove('show'); return; }
-    tip.textContent = el.getAttribute('data-tooltip');
-    var r = el.getBoundingClientRect();
-    tip.style.left = r.left + 'px';
-    tip.style.top = (r.bottom + 4) + 'px';
-    tip.classList.add('show');
-  });
-  document.addEventListener('mouseout',function(e){
-    var el = e.target && e.target.closest ? e.target.closest('[data-tooltip]') : null;
-    if(el) tip.classList.remove('show');
-  });
-})();
-
 // ── 本地农历与节气（香港天文台官方年表，先同步渲染保证零等待） ──
 const OFFICIAL_LUNAR_API = 'https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=';
 const OFFICIAL_LUNAR_CACHE_KEY = 'zuel-lunar-official-v1';
@@ -1112,9 +1089,7 @@ function renderLunarDate(lunarText, source){
     if(!el) return;
     el.textContent = text;
     el.dataset.lunarSource = source;
-    el.title = source === 'official-api'
-      ? '农历日期已由香港天文台官方 API 校准，节气依据官方年表'
-      : '农历与节气依据香港天文台官方年表';
+    el.dataset.tooltip = source === 'official-api' ? '天文台已校准' : '天文台官方年表';
   });
 }
 
@@ -1214,7 +1189,7 @@ function initFloatDock(){
     dock.classList.toggle('open', open);
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     toggle.setAttribute('aria-label', open ? '收拢常用入口' : '展开常用入口');
-    toggle.title = open ? '收拢常用入口' : '展开常用入口';
+    toggle.dataset.tooltip = open ? '收拢入口' : '展开入口';
     links.forEach(function(a){
       a.tabIndex = open ? 0 : -1;
       a.setAttribute('aria-hidden', open ? 'false' : 'true');

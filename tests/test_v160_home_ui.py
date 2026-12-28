@@ -1,7 +1,7 @@
-"""v1.5.0 首页 UI 精修：页脚收敛、分维潮汐、筛选条清晰化与双端布局回归。
+"""v1.3.0 首页 UI 精修：页脚收敛、分维潮汐、筛选条清晰化与双端布局回归。
 
 现有 tests/test_v140_features.py、test_frontend_static.py 锁定了旧潮汐配色与旧页脚/旧筛选胶囊，
-本文件只新增 v1.5.0 口径的断言，不改动旧测试。
+本文件只新增 v1.3.0 口径的断言，不改动旧测试。
 """
 import json
 import re
@@ -138,13 +138,13 @@ def test_daily_flow_wiring_uses_category_source_maps_and_ignores_time_window():
     render = js.split("function renderDailyFlow(){", 1)[1].split("\nfunction renderStats", 1)[0]
     assert "currentTimeRange" not in render and "getScopedDailyFlow()" in render
     assert "set('distSurge'" in render and "set('moSurge'" in render and "'distNet', 'moNet'" in render
-    assert "'tideFlow', 'moFlow'" in render and "setAttribute('aria-label', scopeLabel)" in render and "el.title = scopeTitle" in render
+    assert "'tideFlow', 'moFlow'" in render and "setAttribute('aria-label', scopeLabel)" in render and "el.title" not in render
     stats = js.split("function renderStats(){", 1)[1]
     assert "renderDailyFlow();" in stats
     for token in ('id="tideFlow"', 'id="moFlow"'):
         assert token in template and 'role="group"' in template
     tide = template.split('id="tideFlow"', 1)[1].split("</div>", 1)[0]
-    assert "aria-label=" in tide and "title=" in tide
+    assert "aria-label=" in tide and "title=" not in tide and 'data-tooltip="今日新收录"' in tide and 'data-tooltip="满七日到期"' in tide
     mobile = template.split('id="moFlow"', 1)[1].split("</div>", 1)[0]
     assert "涨潮" in mobile and "退潮" in mobile and "净变化" in mobile
 
@@ -273,14 +273,15 @@ def test_active_filters_js_shows_names_only_and_keeps_synced_scroll_layout():
     fn = js.split("function updateActiveFilters(){", 1)[1].split("\nfunction filterByCategory", 1)[0]
     assert "ca.textContent = currentCategory;" in fn and "cs.textContent = currentSource;" in fn
     assert "ct.textContent = timeLabel;" in fn
-    assert "ca.title = hint || ('分类：' + currentCategory);" in fn
-    assert "'单位：' + currentSource" in fn and "'发布时间：' + timeLabel" in fn
+    assert "if(hint) ca.dataset.tooltip = hint; else ca.removeAttribute('data-tooltip');" in fn
+    assert "ca.title" not in fn and "cs.title" not in fn and "ct.title" not in fn
+    assert "cs.removeAttribute('data-tooltip');" in fn and "ct.removeAttribute('data-tooltip');" in fn
     for removed in ("getCategoryIcon", "🏷️", "⏳", "✕"):
         assert removed not in fn, removed
     # rAF 对齐、隐藏复位与清除逻辑保持原样（现有 test_v142 精确匹配这一行）
     assert "wrap.style.display = show ? 'flex' : 'none';\n  requestAnimationFrame(syncRightPanelOffset);" in fn
     for token in ("ca.style.display = 'none';", "cs.style.display = 'none';", "ct.style.display = 'none';",
-                  "ca.removeAttribute('title');", "cs.removeAttribute('title');", "ct.removeAttribute('title');"):
+                  "ca.removeAttribute('data-tooltip');", "cs.removeAttribute('data-tooltip');", "ct.removeAttribute('data-tooltip');"):
         assert token in fn, token
     clear = js.split("function clearFilters(){", 1)[1].split("\ndocument.addEventListener", 1)[0]
     for token in ("currentCategory = '';", "currentSource = '';", "currentTimeRange = 7;",
@@ -303,6 +304,8 @@ const src = fs.readFileSync(path.join(ROOT, 'static/js/index.js'), 'utf8');
 
 function El(id){
   this.id = id; this.textContent = ''; this.style = {}; this.attributes = {}; this._classes = new Set();
+  const dataOwner = this;
+  this.dataset = new Proxy({}, { set: function(_, k, v){ dataOwner.attributes['data-' + String(k)] = String(v); return true; }, get: function(_, k){ var value = dataOwner.attributes['data-' + String(k)]; return value === undefined ? undefined : value; } });
   const self = this;
   this.classList = {
     toggle: function(c, on){ if(on === undefined) on = !self._classes.has(c); if(on) self._classes.add(c); else self._classes.delete(c); return on; },
@@ -343,7 +346,7 @@ const context = {
   window: { innerWidth: 1440, innerHeight: 900, addEventListener: function(){},
     ZUEL_CONFIG: { categoryMeta: {
       '综合新闻': { icon: '🏛️' }, '通知公告': { icon: '📋' }, '教学科研': { icon: '📖' },
-      '师生远方': { icon: '👤', hint: '学工团学、校园活动与师生风采' }
+      '师生远方': { icon: '👤', hint: '学工团学与师生风采' }
     }, sourceGroups: [], apiBase: '/api', staticMode: false } },
   document: documentStub,
   localStorage: { getItem: function(){ return null; }, setItem: function(){} },
@@ -421,16 +424,16 @@ run('updateActiveFilters();');
 const rafDelta = rafCalls - beforeRaf;
 const chips = {
   wrapDisplay: els.activeFilters.style.display, rafDelta: rafDelta,
-  cat: { text: els.chipCategory.textContent, title: els.chipCategory.title, aria: els.chipCategory.getAttribute('aria-label'), display: els.chipCategory.style.display },
-  src: { text: els.chipSource.textContent, title: els.chipSource.title, aria: els.chipSource.getAttribute('aria-label'), display: els.chipSource.style.display },
-  time: { text: els.chipTime.textContent, title: els.chipTime.title, aria: els.chipTime.getAttribute('aria-label'), display: els.chipTime.style.display }
+  cat: { text: els.chipCategory.textContent, title: els.chipCategory.title, tooltip: els.chipCategory.getAttribute('data-tooltip'), aria: els.chipCategory.getAttribute('aria-label'), display: els.chipCategory.style.display },
+  src: { text: els.chipSource.textContent, title: els.chipSource.title, tooltip: els.chipSource.getAttribute('data-tooltip'), aria: els.chipSource.getAttribute('aria-label'), display: els.chipSource.style.display },
+  time: { text: els.chipTime.textContent, title: els.chipTime.title, tooltip: els.chipTime.getAttribute('data-tooltip'), aria: els.chipTime.getAttribute('aria-label'), display: els.chipTime.style.display }
 };
 setState('', '', 7);
 run('updateActiveFilters();');
 chips.cleared = {
   wrap: els.activeFilters.style.display, cat: els.chipCategory.style.display,
   catTitle: els.chipCategory.title, catAria: els.chipCategory.getAttribute('aria-label'),
-  srcTitle: els.chipSource.title, timeTitle: els.chipTime.title
+  srcTitle: els.chipSource.title, timeTitle: els.chipTime.title, catTooltip: els.chipCategory.getAttribute('data-tooltip')
 };
 setState('综合新闻', '资产管理部', 1);
 run('updateActiveFilters(); clearFilters();');
@@ -479,9 +482,10 @@ def test_runtime_daily_flow_maps_every_filter_scope_to_expected_values(harness_r
         assert ("positive" in c["distNetClass"]) == (net > 0), (label, c["distNetClass"])
         assert ("negative" in c["distNetClass"]) == (net < 0), (label, c["distNetClass"])
         assert ("positive" in c["moNetClass"]) == (net > 0) and ("negative" in c["moNetClass"]) == (net < 0)
-        assert c["tideAria"] == c["moAria"] and c["tideTitle"] == c["moTitle"]
+        assert c["tideAria"] == c["moAria"]
         assert "今日潮汐，当前范围：" + scope + "（仅统计今日事件，不受发布时间筛选影响）" in c["tideAria"], (label, c["tideAria"])
-        assert "涨潮：今日新收录；退潮：今日满七日自然到期" in c["tideTitle"]
+        # 不再写浏览器原生 title，简短潮汐释义固定在模板 data-tooltip
+        assert c["tideTitle"] == "" and c["moTitle"] == ""
     # 时间窗口变化不影响潮汐：同分类/单位的 7 日与 1 日结果一致
     assert by_label["cat-only"]["dist"] == by_label["cat-only-today"]["dist"]
     assert by_label["all"]["dist"] == by_label["all-today"]["dist"]
@@ -516,14 +520,14 @@ def test_runtime_daily_maps_reject_malformed_input_and_do_not_leak_prototypes(ha
 def test_runtime_active_filter_chips_show_names_only_and_clear_resets_state(harness_result):
     ch = harness_result["chips"]
     assert ch["wrapDisplay"] == "flex" and ch["rafDelta"] >= 1
-    assert ch["cat"] == {"text": "师生远方", "title": "学工团学、校园活动与师生风采", "aria": "分类：师生远方，学工团学、校园活动与师生风采", "display": "inline-block"}
-    assert ch["src"] == {"text": "教务部", "title": "单位：教务部", "aria": "单位：教务部", "display": "inline-block"}
-    assert ch["time"] == {"text": "近3日", "title": "发布时间：近3日", "aria": "发布时间：近3日", "display": "inline-block"}
+    assert ch["cat"] == {"text": "师生远方", "title": "", "tooltip": "学工团学与师生风采", "aria": "分类：师生远方，学工团学与师生风采", "display": "inline-block"}
+    assert ch["src"] == {"text": "教务部", "title": "", "tooltip": None, "aria": "单位：教务部", "display": "inline-block"}
+    assert ch["time"] == {"text": "近3日", "title": "", "tooltip": None, "aria": "发布时间：近3日", "display": "inline-block"}
     emoji_re = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
     for key in ("cat", "src", "time"):
         assert not emoji_re.search(ch[key]["text"]), ch[key]
     assert ch["cleared"]["wrap"] == "none" and ch["cleared"]["cat"] == "none"
-    assert ch["cleared"]["catTitle"] == "" and ch["cleared"]["catAria"] is None and ch["cleared"]["srcTitle"] == "" and ch["cleared"]["timeTitle"] == ""
+    assert ch["cleared"]["catTitle"] == "" and ch["cleared"]["catAria"] is None and ch["cleared"]["srcTitle"] == "" and ch["cleared"]["timeTitle"] == "" and ch["cleared"]["catTooltip"] is None
     assert ch["afterClear"] == {"c": "", "s": "", "t": 7, "wrap": "none", "srcActive": False}
     assert ch["clearState"]["dist"] == ["+21", "−8", "+13"] and ch["clearState"]["mo"] == ["+21", "−8", "+13"]
     assert "全部" in ch["clearState"]["tideAria"]

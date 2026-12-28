@@ -17,7 +17,7 @@ function regSyncTheme(theme){
   btn.textContent = theme === 'dark' ? '☀️' : '🌙';
   btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
   btn.setAttribute('aria-label', theme === 'dark' ? '切换为浅色模式' : '切换为深色模式');
-  btn.title = theme === 'dark' ? '朝夕切换（当前深色）' : '朝夕切换（当前浅色）';
+  btn.setAttribute('data-tooltip', '朝夕切换');
 }
 function toggleTheme(){
   const html = document.documentElement;
@@ -141,7 +141,7 @@ function renderRegSourceFilter(){
   els.value.textContent = current.label;
   els.count.textContent = String(current.count);
   els.trigger.disabled = false;
-  els.trigger.title = current.label + ' · ' + current.count + ' 篇';
+  els.trigger.dataset.tooltip = current.label;
   els.trigger.setAttribute('aria-label', '供稿单位：' + current.label + '，' + current.count + ' 篇');
   els.clear.hidden = !regSource;
   const frag = document.createDocumentFragment();
@@ -249,7 +249,7 @@ function renderRegList(){
       card.className = 'reg-card';
       card.style.setProperty('--i', String(cardIndex++));
       if(href){ card.href = href; card.target = '_blank'; card.rel = 'noopener noreferrer'; }
-      card.title = '前往来源官网查看原文';
+      card.dataset.tooltip = '查看原文';
       const badge = document.createElement('span'); badge.className = 'reg-card-kind ' + kind.cls; badge.setAttribute('aria-hidden', 'true'); badge.textContent = kind.badge;
       const body = document.createElement('span'); body.className = 'reg-card-body';
       const title = document.createElement('span'); title.className = 'reg-card-title'; title.textContent = String(a.title || ''); body.appendChild(title);

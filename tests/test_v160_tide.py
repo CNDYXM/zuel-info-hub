@@ -1,4 +1,4 @@
-"""v1.6.0：今日潮汐按分类、单位与交叉范围累计并由 API 暴露。"""
+"""v1.3.1：今日潮汐按分类、单位与交叉范围累计并由 API 暴露。"""
 import json
 from pathlib import Path
 
