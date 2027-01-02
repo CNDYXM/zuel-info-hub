@@ -111,7 +111,9 @@ def test_category_metadata_is_single_source_with_seven_formal_channels():
         assert meta["icon"] and meta["tag_class"] and meta["tone"], cat
 
 
-def test_bs_extract_links_uses_cid_only_and_skips_excluded_known_columns():
+def test_bs_extract_links_uses_cid_only_and_skips_excluded_known_columns(monkeypatch):
+    # 固定巡览日，链接样例不会随真实日期滑出“近7日”窗口。
+    monkeypatch.setattr(sp, "now_local", lambda: datetime(2026, 12, 28, 12, 0, tzinfo=TZ))
     html = """
     <ul class="list">
       <li><span>2026-12-25</span><a href="https://law.zuel.edu.cn/2026/1225/c16281a451001/page.htm"

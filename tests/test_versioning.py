@@ -16,7 +16,7 @@ MAPPING = {
     "1.5.0": "1.3.0", "1.6.0": "1.3.1",
 }
 EXPECTED_CURRENT_ORDER = [
-    "v1.3.2", "v1.3.1", "v1.3.0", "v1.2.2", "v1.2.1", "v1.2.0",
+    "v1.3.3", "v1.3.2", "v1.3.1", "v1.3.0", "v1.2.2", "v1.2.1", "v1.2.0",
     "v1.1.6", "v1.1.5", "v1.1.4", "v1.1.3", "v1.1.2", "v1.1.1", "v1.1.0",
     "v1.0.2", "v1.0.1", "v1.0.0",
 ]
@@ -54,16 +54,16 @@ def test_historical_mapping_table_is_complete_and_y_is_restrained():
     assert max(_tuple(new)[1] for new in MAPPING.values()) == 3
     assert all(int(new.split(".")[2]) <= 9 for new in MAPPING.values())
     # 本次规则落地是在重排后的 v1.3.1 上增加一个小变更
-    assert "| （本次） | **`v1.3.2`**" in policy
+    assert "| （重排基线） | **`v1.3.2`**" in policy and "| —（后续小改） | **`v1.3.3`**" in policy
 
 
 def test_current_version_and_both_changelogs_follow_the_renumbered_history():
-    assert web.APP_VERSION == "1.3.2"
-    assert "- **版本**：v1.3.2" in _read("README.md")
+    assert web.APP_VERSION == "1.3.3"
+    assert "- **版本**：v1.3.3" in _read("README.md")
     public = re.findall(r"^## (v[0-9.]+)", _read("CHANGELOG.md"), re.M)
     technical = re.findall(r"^## (v[0-9.]+)", _read("CHANGELOG.dev.md"), re.M)
     assert public == technical == EXPECTED_CURRENT_ORDER
-    assert len(public) == 16 and len(set(public)) == 16
+    assert len(public) == 17 and len(set(public)) == 17
     assert all(int(v.split(".")[2]) <= 9 for v in public)
     assert public == sorted(public, key=_tuple, reverse=True)
     # 旧编号不再作为现行标题出现（仅允许在迁移说明的文字/对照表中出现）

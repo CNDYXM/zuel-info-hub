@@ -4,6 +4,17 @@
 
 ---
 
+## v1.3.3<span class="version-date">🕗2027.01.02</span>
+
+### 🛠 修复跨年后日期敏感测试阻断发布
+
+- 现象：线上最后成功构建为2026-12-31 23:02（run 52986410440）；自2027-01-01 01:00起，接力班次仍按目标档通过 workflow_dispatch 正常创建 pages.yml，但每次 build 在“运行自动化测试”阶段失败，deploy 被跳过，GitHub 因此反复发送失败通知。调度链、权限和抓取器均正常，根因是单测日期脆弱，不是GitHub服务故障。
+- 根因：`tests/test_cid_table.py::test_bs_extract_links_uses_cid_only_and_skips_excluded_known_columns` 使用写死的 `2026/1225` 链接样例，却让被测 `sp.bs_extract_links()` 调用真实 `now_local()` 做近7日过滤。2026-12-31时窗口下界恰为12-25仍通过；跨到2027-01-01窗口下界为12-26，样例URL全部被合法过滤，触发 KeyError，随后每次pages运行都失败。此前 `test_spider.py` 的同类样例已固定巡览日，本处遗漏。
+- 修复：测试用 monkeypatch 将 `sp.now_local` 固定在 `2026-12-28 12:00 +08:00`，与样例日期匹配；生产过滤逻辑保持不变（过期URL被过滤是正确行为）。现两处调用 `bs_extract_links` 的测试均显式冻结时钟，不再依赖运行当天的系统日期。于2027-01-02本地真实时钟复跑全量 **313项全部通过**，随后正常抓取发布。
+- 按VERSIONING.md规则，本次仅修复测试/恢复流水线，无功能或架构改动，属小改：从v1.3.2递增为 **v1.3.3**。未修改数据内容、页面功能与工作流触发频率。
+
+---
+
 ## v1.3.2<span class="version-date">🕔2026.12.28</span>
 
 ### 📐 版本号规范落地与历史版本重排
